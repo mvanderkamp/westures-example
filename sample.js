@@ -101,6 +101,27 @@ function getCollision(polygonA, polygonB, centerA, centerB) {
   };
 }
 
+function resolveAllCollisions() {
+  playthings.forEach((plaything) => plaything.bounceOffWalls());
+
+  for (let pass = 0; pass < playthings.length; pass++) {
+    let foundCollision = false;
+
+    for (let index = 0; index < playthings.length; index++) {
+      for (let next = index + 1; next < playthings.length; next++) {
+        if (playthings[index].resolveCollision(playthings[next])) {
+          foundCollision = true;
+        }
+      }
+    }
+
+    playthings.forEach((plaything) => plaything.bounceOffWalls());
+    if (!foundCollision) {
+      return;
+    }
+  }
+}
+
 class Plaything {
   constructor(element) {
     this.element = element;
@@ -151,7 +172,7 @@ class Plaything {
         announce('PAN', data.event);
         this.x += data.translation.x;
         this.y += data.translation.y;
-        this.resolveCollisions();
+        resolveAllCollisions();
       },
       { disableKeys: ['ctrlKey'] },
     ));
@@ -260,7 +281,7 @@ class Plaything {
     this.velocityX = reduce(this.velocityX);
     this.velocityY = reduce(this.velocityY);
     this.bounceOffWalls();
-    this.resolveCollisions();
+    resolveAllCollisions();
     this.bounceOffWalls();
     if (this.velocityX === 0 && this.velocityY === 0) {
       clearInterval(this.swipeInterval);
@@ -298,8 +319,9 @@ class Plaything {
     }
   }
 
-  resolveCollisions() {
+  resolveCollision(other) {
     this.render();
+    other.render();
     const current = this.element.getBoundingClientRect();
     const currentCenter = {
       x: current.left + current.width / 2,
@@ -307,52 +329,47 @@ class Plaything {
     };
     const currentPolygon = this.getCollisionPolygon(currentCenter);
 
-    playthings.forEach((other) => {
-      if (other === this) {
-        return;
+    const target = other.element.getBoundingClientRect();
+    const targetCenter = {
+      x: target.left + target.width / 2,
+      y: target.top + target.height / 2,
+    };
+    const collision = getCollision(
+      currentPolygon,
+      other.getCollisionPolygon(targetCenter),
+      currentCenter,
+      targetCenter,
+    );
+    if (!collision) {
+      return false;
+    }
+
+    const { axis, overlap } = collision;
+    const normalX = axis.x;
+    const normalY = axis.y;
+    this.x += normalX * overlap / 2;
+    this.y += normalY * overlap / 2;
+    other.x -= normalX * overlap / 2;
+    other.y -= normalY * overlap / 2;
+
+    const relativeVelocity =
+      (this.velocityX - other.velocityX) * normalX +
+      (this.velocityY - other.velocityY) * normalY;
+    if (relativeVelocity < 0) {
+      const impulse = -relativeVelocity * BOUNCE;
+      this.velocityX += normalX * impulse;
+      this.velocityY += normalY * impulse;
+      other.velocityX -= normalX * impulse;
+      other.velocityY -= normalY * impulse;
+      if (!other.swipeInterval) {
+        other.startMomentum();
       }
+    }
 
-      const target = other.element.getBoundingClientRect();
-      const targetCenter = {
-        x: target.left + target.width / 2,
-        y: target.top + target.height / 2,
-      };
-      const collision = getCollision(
-        currentPolygon,
-        other.getCollisionPolygon(targetCenter),
-        currentCenter,
-        targetCenter,
-      );
-      if (!collision) {
-        return;
-      }
-
-      const { axis, overlap } = collision;
-      const normalX = axis.x;
-      const normalY = axis.y;
-      this.x += normalX * overlap / 2;
-      this.y += normalY * overlap / 2;
-      other.x -= normalX * overlap / 2;
-      other.y -= normalY * overlap / 2;
-
-      const relativeVelocity =
-        (this.velocityX - other.velocityX) * normalX +
-        (this.velocityY - other.velocityY) * normalY;
-      if (relativeVelocity < 0) {
-        const impulse = -relativeVelocity * BOUNCE;
-        this.velocityX += normalX * impulse;
-        this.velocityY += normalY * impulse;
-        other.velocityX -= normalX * impulse;
-        other.velocityY -= normalY * impulse;
-        if (!other.swipeInterval) {
-          other.startMomentum();
-        }
-      }
-
-      this.render();
-      other.render();
-      other.bounceOffWalls();
-    });
+    this.render();
+    other.render();
+    other.bounceOffWalls();
+    return true;
   }
 
   getCollisionPolygon(center) {
