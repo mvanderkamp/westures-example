@@ -70,8 +70,8 @@ function getCollision(polygonA, polygonB, centerA, centerB) {
   for (const axis of axes) {
     const projectionA = project(polygonA, axis);
     const projectionB = project(polygonB, axis);
-    const overlap = Math.min(projectionA.max, projectionB.max)
-      - Math.max(projectionA.min, projectionB.min);
+    const overlap = Math.min(projectionA.max, projectionB.max) -
+      Math.max(projectionA.min, projectionB.min);
     if (overlap <= 0) {
       return null;
     }
@@ -91,7 +91,7 @@ function getCollision(polygonA, polygonB, centerA, centerB) {
   }
 
   return {
-    axis: collisionAxis,
+    axis:    collisionAxis,
     overlap: smallestOverlap,
   };
 }
@@ -190,7 +190,7 @@ class Plaything {
         this.rotation += data.rotation;
       },
       {
-        enableKeys: ['ctrlKey'],
+        enableKeys:  ['ctrlKey'],
         pivotCenter: this.element,
       },
     ));
@@ -202,7 +202,7 @@ class Plaything {
         this.scale = Math.max(0.65, Math.min(1.8, this.scale * data.scale));
       },
       {
-        enableKeys: ['ctrlKey'],
+        enableKeys:  ['ctrlKey'],
         pivotCenter: this.element,
       },
     ));
@@ -231,7 +231,8 @@ class Plaything {
           this.element.classList.add(`is-${SHAPES[this.shapeIndex]}`);
         }
         if (SHAPES[this.shapeIndex] === 'square') {
-          this.element.classList.add(`square-pointer-${this.squarePointerSide}`);
+          const pointerClass = `square-pointer-${this.squarePointerSide}`;
+          this.element.classList.add(pointerClass);
         }
         announce('PRESS');
       },
@@ -247,7 +248,8 @@ class Plaything {
 
   render() {
     this.element.style.transform =
-      `translate(${this.x}px, ${this.y}px) rotate(${this.rotation}rad) scale(${this.scale})`;
+      `translate(${this.x}px, ${this.y}px) ` +
+      `rotate(${this.rotation}rad) scale(${this.scale})`;
   }
 
   swipeAnimation() {
@@ -332,8 +334,8 @@ class Plaything {
       other.y -= normalY * overlap / 2;
 
       const relativeVelocity =
-        (this.velocityX - other.velocityX) * normalX
-        + (this.velocityY - other.velocityY) * normalY;
+        (this.velocityX - other.velocityX) * normalX +
+        (this.velocityY - other.velocityY) * normalY;
       if (relativeVelocity < 0) {
         const impulse = -relativeVelocity * BOUNCE;
         this.velocityX += normalX * impulse;
@@ -353,11 +355,13 @@ class Plaything {
 
   getCollisionPolygon(center) {
     const shape = SHAPES[this.shapeIndex];
+    // Each shape branch assigns the complete polygon.
+    // eslint-disable-next-line init-declarations
     let points;
 
     if (shape === 'circle') {
-      const halfSize = Math.min(this.element.offsetWidth, this.element.offsetHeight)
-        * this.scale / 2;
+      const { offsetWidth, offsetHeight } = this.element;
+      const halfSize = Math.min(offsetWidth, offsetHeight) * this.scale / 2;
       points = Array.from({ length: 16 }, (_, index) => {
         const angle = (Math.PI * 2 * index) / 16;
         return { x: Math.cos(angle) * halfSize, y: Math.sin(angle) * halfSize };
@@ -393,8 +397,8 @@ class Plaything {
         });
       }
     } else if (shape === 'blob') {
-      const halfSize = Math.min(this.element.offsetWidth, this.element.offsetHeight)
-        * this.scale / 2;
+      const { offsetWidth, offsetHeight } = this.element;
+      const halfSize = Math.min(offsetWidth, offsetHeight) * this.scale / 2;
       points = [
         { x: 0, y: -halfSize * 0.84 },
         { x: halfSize * 0.48, y: -halfSize * 0.74 },
@@ -407,8 +411,8 @@ class Plaything {
         { x: -halfSize * 0.62, y: -halfSize * 0.62 },
       ];
     } else {
-      const halfSize = Math.min(this.element.offsetWidth, this.element.offsetHeight)
-        * this.scale / 2;
+      const { offsetWidth, offsetHeight } = this.element;
+      const halfSize = Math.min(offsetWidth, offsetHeight) * this.scale / 2;
       points = [
         { x: -halfSize, y: -halfSize },
         { x: halfSize, y: -halfSize },
@@ -418,10 +422,10 @@ class Plaything {
     }
 
     return points.map((point) => ({
-      x: center.x + point.x * Math.cos(this.rotation)
-        - point.y * Math.sin(this.rotation),
-      y: center.y + point.x * Math.sin(this.rotation)
-        + point.y * Math.cos(this.rotation),
+      x: center.x + point.x * Math.cos(this.rotation) -
+        point.y * Math.sin(this.rotation),
+      y: center.y + point.x * Math.sin(this.rotation) +
+        point.y * Math.cos(this.rotation),
     }));
   }
 }
