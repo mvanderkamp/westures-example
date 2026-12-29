@@ -407,6 +407,7 @@ class Plaything {
     if (this.velocityX === 0 && this.velocityY === 0) {
       clearInterval(this.swipeInterval);
       this.swipeInterval = null;
+      this.animate = false;
     }
     window.requestAnimationFrame(this.updateFn);
   }
