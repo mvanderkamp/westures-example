@@ -39,7 +39,6 @@
       "distDir": "dist",
       "includeNodeModules": true,
       "isLibrary": false,
-      "outputFormat": "global",
       "publicUrl": "./",
       "sourceMap": true
     }
