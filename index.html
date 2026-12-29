@@ -268,33 +268,37 @@
     }
 
     @media (max-width: 600px) {
+      .object--thing {
+        width: clamp(95px, 28vw, 130px);
+      }
+
       #gesture-readout {
         top: 14px;
       }
 
       .object--thing-a {
-        top: 25%;
-        left: 10%;
+        top: 10%;
+        left: 5%;
       }
 
       .object--thing-b {
-        top: 19%;
-        left: 55%;
+        top: 10%;
+        left: 65%;
       }
 
       .object--thing-c {
-        top: 58%;
-        left: 38%;
+        top: 40%;
+        left: 5%;
       }
 
       .object--thing-d {
-        top: 68%;
-        left: 8%;
+        top: 70%;
+        left: 35%;
       }
 
       .object--thing-e {
-        top: 70%;
-        left: 55%;
+        top: 40%;
+        left: 65%;
       }
     }
   </style>
@@ -302,7 +306,7 @@
 
 <body>
   <main id="arena" aria-label="Westures gesture playground">
-    <output id="gesture-readout" aria-live="polite">touch something</output>
+    <output id="gesture-readout" aria-live="polite">try a gesture</output>
     <div
       class="object object--thing object--thing-a"
       data-shape="circle"
