@@ -14,14 +14,14 @@ The demo includes examples of:
 
 ## Run locally
 
-Install the dependencies, then start a local server:
+Install the dependencies and build the demo:
 
 ```sh
 npm install --ignore-scripts
-npm start
+npm run build
 ```
 
-Open the URL printed by `http-server` in a browser. Touch-enabled devices can use the gesture controls directly; on desktop, hold `Ctrl` to try the combined swivel and pull interactions.
+Open `index.html` in a browser. Touch-enabled devices can use the gesture controls directly; on desktop, hold `Ctrl` to try the combined swivel and pull interactions.
 
 ## Project structure
 
