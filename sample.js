@@ -12,7 +12,12 @@ const FRICTION = 0.95;
 const BOUNCE = 0.85;
 const SWIPE_MULTIPLIER = 7;
 const MAX_VELOCITY = 7;
+const MIN_VELOCITY = 0.1;
+const MIN_SCALE = 0.65;
+const MAX_SCALE = 1.8;
 const SHAPES = ['circle', 'square', 'oval', 'pill'];
+const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
+const POINTER_CLASSES = ['square-pointer-left', 'square-pointer-right'];
 const COLORS = [
   '#f1c4a5',
   '#f4d36f',
@@ -36,7 +41,7 @@ const COLORS = [
 
 function reduce(value) {
   value *= FRICTION;
-  return Math.abs(value) < 0.1 ? 0 : value;
+  return Math.abs(value) < MIN_VELOCITY ? 0 : value;
 }
 
 function announce(gesture, event) {
@@ -105,12 +110,7 @@ class Plaything {
     this.shade = document.createElement('span');
     this.shade.className = 'shade';
     this.element.appendChild(this.shade);
-    if (this.shapeIndex > 0) {
-      this.element.classList.add(`is-${SHAPES[this.shapeIndex]}`);
-    }
-    if (SHAPES[this.shapeIndex] === 'square') {
-      this.element.classList.add(`square-pointer-${this.squarePointerSide}`);
-    }
+    this.updateShape();
     this.scale = 1;
     this.x = 0;
     this.y = 0;
@@ -160,7 +160,7 @@ class Plaything {
       this.element,
       (data) => {
         announce('PINCH', data.event);
-        this.scale = Math.max(0.65, Math.min(1.8, this.scale * data.scale));
+        this.setScale(this.scale * data.scale);
       },
     ));
 
@@ -199,7 +199,7 @@ class Plaything {
       this.element,
       (data) => {
         announce('PULL', data.event);
-        this.scale = Math.max(0.65, Math.min(1.8, this.scale * data.scale));
+        this.setScale(this.scale * data.scale);
       },
       {
         enableKeys:  ['ctrlKey'],
@@ -220,23 +220,25 @@ class Plaything {
       this.element,
       () => {
         this.shapeIndex = (this.shapeIndex + 1) % SHAPES.length;
-        this.element.classList.remove(
-          'is-square',
-          'is-oval',
-          'is-pill',
-          'square-pointer-left',
-          'square-pointer-right',
-        );
-        if (this.shapeIndex > 0) {
-          this.element.classList.add(`is-${SHAPES[this.shapeIndex]}`);
-        }
-        if (SHAPES[this.shapeIndex] === 'square') {
-          const pointerClass = `square-pointer-${this.squarePointerSide}`;
-          this.element.classList.add(pointerClass);
-        }
+        this.updateShape();
         announce('PRESS');
       },
     ));
+  }
+
+  setScale(scale) {
+    this.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+  }
+
+  updateShape() {
+    const shape = SHAPES[this.shapeIndex];
+    this.element.classList.remove(...SHAPE_CLASSES, ...POINTER_CLASSES);
+    if (shape !== 'circle') {
+      this.element.classList.add(`is-${shape}`);
+    }
+    if (shape === 'square') {
+      this.element.classList.add(`square-pointer-${this.squarePointerSide}`);
+    }
   }
 
   update() {
@@ -355,20 +357,19 @@ class Plaything {
 
   getCollisionPolygon(center) {
     const shape = SHAPES[this.shapeIndex];
+    const halfWidth = this.element.offsetWidth * this.scale / 2;
+    const halfHeight = this.element.offsetHeight * this.scale / 2;
     // Each shape branch assigns the complete polygon.
     // eslint-disable-next-line init-declarations
     let points;
 
     if (shape === 'circle') {
-      const { offsetWidth, offsetHeight } = this.element;
-      const halfSize = Math.min(offsetWidth, offsetHeight) * this.scale / 2;
+      const halfSize = Math.min(halfWidth, halfHeight);
       points = Array.from({ length: 16 }, (_, index) => {
         const angle = (Math.PI * 2 * index) / 16;
         return { x: Math.cos(angle) * halfSize, y: Math.sin(angle) * halfSize };
       });
     } else if (shape === 'oval') {
-      const halfWidth = this.element.offsetWidth * this.scale / 2;
-      const halfHeight = this.element.offsetHeight * this.scale / 2;
       points = Array.from({ length: 16 }, (_, index) => {
         const angle = (Math.PI * 2 * index) / 16;
         return {
@@ -377,8 +378,6 @@ class Plaything {
         };
       });
     } else if (shape === 'pill') {
-      const halfWidth = this.element.offsetWidth * this.scale / 2;
-      const halfHeight = this.element.offsetHeight * this.scale / 2;
       const endRadius = halfHeight;
       const straightHalf = halfWidth - endRadius;
       points = [];
@@ -396,28 +395,12 @@ class Plaything {
           y: Math.sin(angle) * endRadius,
         });
       }
-    } else if (shape === 'blob') {
-      const { offsetWidth, offsetHeight } = this.element;
-      const halfSize = Math.min(offsetWidth, offsetHeight) * this.scale / 2;
-      points = [
-        { x: 0, y: -halfSize * 0.84 },
-        { x: halfSize * 0.48, y: -halfSize * 0.74 },
-        { x: halfSize * 0.86, y: -halfSize * 0.28 },
-        { x: halfSize * 0.92, y: halfSize * 0.3 },
-        { x: halfSize * 0.66, y: halfSize * 0.82 },
-        { x: -halfSize * 0.08, y: halfSize * 0.94 },
-        { x: -halfSize * 0.7, y: halfSize * 0.68 },
-        { x: -halfSize * 0.9, y: halfSize * 0.08 },
-        { x: -halfSize * 0.62, y: -halfSize * 0.62 },
-      ];
     } else {
-      const { offsetWidth, offsetHeight } = this.element;
-      const halfSize = Math.min(offsetWidth, offsetHeight) * this.scale / 2;
       points = [
-        { x: -halfSize, y: -halfSize },
-        { x: halfSize, y: -halfSize },
-        { x: halfSize, y: halfSize },
-        { x: -halfSize, y: halfSize },
+        { x: -halfWidth, y: -halfHeight },
+        { x: halfWidth, y: -halfHeight },
+        { x: halfWidth, y: halfHeight },
+        { x: -halfWidth, y: halfHeight },
       ];
     }
 
