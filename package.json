@@ -23,7 +23,11 @@
     "build": "parcel build",
     "build:debug": "parcel build --no-optimize",
     "lint": "eslint sample.js",
-    "start": "http-server ."
+    "start": "http-server .",
+    "fix": "eslint sample.js --fix",
+    "parcel": "npm run build",
+    "release": "npm run lint && npm run parcel && npm run tags",
+    "tags": "ctags -R sample.js"
   },
   "dependencies": {
     "westures": "^1.0.0"
