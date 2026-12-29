@@ -125,8 +125,10 @@ function resolveAllCollisions() {
 class Plaything {
   constructor(element) {
     this.element = element;
-    this.rotation = Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2;
     this.shapeIndex = Math.max(0, SHAPES.indexOf(element.dataset.shape));
+    const randomRotation = Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2;
+    this.rotation = SHAPES[this.shapeIndex] === 'pill'
+      ? Math.PI / 2 : randomRotation;
     this.squarePointerSide = this.rotation > 0 ? 'left' : 'right';
     this.shade = document.createElement('span');
     this.shade.className = 'shade';
@@ -183,6 +185,7 @@ class Plaything {
         announce('PINCH', data.event);
         this.setScale(this.scale * data.scale);
       },
+      { disableKeys: ['ctrlKey'] },
     ));
 
     region.addGesture(new westures.Rotate(
