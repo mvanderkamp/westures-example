@@ -16,7 +16,7 @@ const MAX_VELOCITY = 7;
 const MIN_VELOCITY = 0.1;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 1.8;
-const HOVER_DELAY = 500;
+const HOVER_DELAY = 1500;
 const SHADOW_HIDE_DELAY = 500;
 const SHAPES = ['circle', 'square', 'oval', 'pill'];
 const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
@@ -187,6 +187,8 @@ class Plaything {
     this.bubble.className = 'tap-bubble';
     this.bubble.innerText = this.tapVariant.instruction;
     arena.appendChild(this.bubble);
+    this.alwaysShowBubble =
+      window.matchMedia('(max-width: 600px)').matches;
     this.pointerInside = false;
     this.activePointers = new Set();
     this.bubbleTimer = null;
@@ -210,6 +212,7 @@ class Plaything {
       this.activePointers.delete(event.pointerId);
       this.updateBubbleVisibility();
     });
+    this.updateBubbleVisibility();
     this.updateShape();
     this.scale = 1;
     this.x = 0;
@@ -371,12 +374,13 @@ class Plaything {
     window.clearTimeout(this.bubbleTimer);
     this.bubble.classList.remove('is-visible');
 
-    if (!this.pointerInside || this.activePointers.size > 0) {
+    const shouldShow = this.alwaysShowBubble || this.pointerInside;
+    if (!shouldShow || this.activePointers.size > 0) {
       return;
     }
 
     this.bubbleTimer = window.setTimeout(() => {
-      if (this.pointerInside && this.activePointers.size === 0) {
+      if (shouldShow && this.activePointers.size === 0) {
         this.bubble.classList.add('is-visible');
         this.updateBubble();
       }
