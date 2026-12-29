@@ -3,5 +3,6 @@ retry.sh
 .*.sw[op]
 .cache
 .parcel-cache
+dist/
 tags
 
