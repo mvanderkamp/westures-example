@@ -15,9 +15,43 @@ const MAX_VELOCITY = 7;
 const MIN_VELOCITY = 0.1;
 const MIN_SCALE = 0.65;
 const MAX_SCALE = 1.8;
+const HOVER_DELAY = 500;
+const SHADOW_HIDE_DELAY = 500;
 const SHAPES = ['circle', 'square', 'oval', 'pill'];
 const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
 const POINTER_CLASSES = ['square-pointer-left', 'square-pointer-right'];
+const TAP_VARIANTS = {
+  single: {
+    label: 'TAP',
+    instruction: 'Tap to change color',
+    options: {},
+  },
+  double: {
+    label: 'DOUBLE TAP',
+    instruction: 'Double tap to change color',
+    options: { numTaps: 2 },
+  },
+  quickFive: {
+    label: 'FIVE QUICK TAPS',
+    instruction: 'Tap five times quickly to change color',
+    options: { maxDelay: 1000, maxRetain: 1000, numTaps: 5 },
+  },
+  slow: {
+    label: 'SLOW TAP',
+    instruction: 'Tap slowly to change color',
+    options: { minDelay: 300, maxDelay: 1000 },
+  },
+  twoSlow: {
+    label: 'TWO SLOW TAPS',
+    instruction: 'Tap twice slowly to change color',
+    options: {
+      minDelay: 300,
+      maxDelay: 1000,
+      maxRetain: 2000,
+      numTaps: 2,
+    },
+  },
+};
 const COLORS = [
   '#f1c4a5',
   '#f4d36f',
@@ -37,6 +71,18 @@ const COLORS = [
   '#d48ec1',
   '#dd8b72',
   '#e8c8a4',
+  '#f3b7c8',
+  '#d9b5a5',
+  '#b8c8e8',
+  '#a8d5c4',
+  '#dec1ef',
+  '#f2c0a3',
+  '#c2d5a4',
+  '#a7c7d8',
+  '#d5b3c2',
+  '#efc77f',
+  '#b5d5e5',
+  '#d2c0a8',
 ];
 
 function reduce(value) {
@@ -126,6 +172,8 @@ class Plaything {
   constructor(element) {
     this.element = element;
     this.shapeIndex = Math.max(0, SHAPES.indexOf(element.dataset.shape));
+    const tapVariant = TAP_VARIANTS[element.dataset.tap];
+    this.tapVariant = tapVariant || TAP_VARIANTS.single;
     const randomRotation = Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2;
     this.rotation = SHAPES[this.shapeIndex] === 'pill'
       ? Math.PI / 2 : randomRotation;
@@ -133,6 +181,34 @@ class Plaything {
     this.shade = document.createElement('span');
     this.shade.className = 'shade';
     this.element.appendChild(this.shade);
+    this.element.setAttribute('aria-label', this.tapVariant.label);
+    this.bubble = document.createElement('output');
+    this.bubble.className = 'tap-bubble';
+    this.bubble.innerText = this.tapVariant.instruction;
+    arena.appendChild(this.bubble);
+    this.pointerInside = false;
+    this.activePointers = new Set();
+    this.bubbleTimer = null;
+    this.element.addEventListener('pointerenter', () => {
+      this.pointerInside = true;
+      this.updateBubbleVisibility();
+    });
+    this.element.addEventListener('pointerleave', () => {
+      this.pointerInside = false;
+      this.updateBubbleVisibility();
+    });
+    this.element.addEventListener('pointerdown', (event) => {
+      this.activePointers.add(event.pointerId);
+      this.updateBubbleVisibility();
+    });
+    this.element.addEventListener('pointerup', (event) => {
+      this.activePointers.delete(event.pointerId);
+      this.updateBubbleVisibility();
+    });
+    this.element.addEventListener('pointercancel', (event) => {
+      this.activePointers.delete(event.pointerId);
+      this.updateBubbleVisibility();
+    });
     this.updateShape();
     this.scale = 1;
     this.x = 0;
@@ -141,6 +217,7 @@ class Plaything {
     this.velocityY = 0;
     this.colorIndex = 0;
     this.swipeInterval = null;
+    this.activeTimer = null;
     this.animate = false;
     this.updateFn = this.update.bind(this);
     this.swipeFn = this.swipeAnimation.bind(this);
@@ -154,12 +231,17 @@ class Plaything {
     region.addGesture(new westures.Track(
       this.element,
       (data) => {
-        this.element.classList.toggle('is-active', data.active.length > 0);
         if (data.phase === 'start') {
+          clearTimeout(this.activeTimer);
+          this.element.classList.add('is-active');
           this.animate = true;
           window.requestAnimationFrame(this.updateFn);
           clearInterval(this.swipeInterval);
         } else if (data.phase === 'end' && data.active.length === 0) {
+          clearTimeout(this.activeTimer);
+          this.activeTimer = setTimeout(() => {
+            this.element.classList.remove('is-active');
+          }, SHADOW_HIDE_DELAY);
           this.animate = false;
         }
       },
@@ -234,10 +316,12 @@ class Plaything {
     region.addGesture(new westures.Tap(
       this.element,
       () => {
-        this.colorIndex = (this.colorIndex + 1) % COLORS.length;
+        const offset = 1 + Math.floor(Math.random() * (COLORS.length - 1));
+        this.colorIndex = (this.colorIndex + offset) % COLORS.length;
         this.element.style.backgroundColor = COLORS[this.colorIndex];
-        announce('TAP');
+        announce(this.tapVariant.label);
       },
+      this.tapVariant.options,
     ));
 
     region.addGesture(new westures.Press(
@@ -276,6 +360,34 @@ class Plaything {
     this.element.style.transform =
       `translate(${this.x}px, ${this.y}px) ` +
       `rotate(${this.rotation}rad) scale(${this.scale})`;
+    if (this.bubble.classList.contains('is-visible')) {
+      this.updateBubble();
+    }
+  }
+
+  updateBubbleVisibility() {
+    clearTimeout(this.bubbleTimer);
+    this.bubble.classList.remove('is-visible');
+
+    if (!this.pointerInside || this.activePointers.size > 0) {
+      return;
+    }
+
+    this.bubbleTimer = setTimeout(() => {
+      if (this.pointerInside && this.activePointers.size === 0) {
+        this.bubble.classList.add('is-visible');
+        this.updateBubble();
+      }
+    }, HOVER_DELAY);
+  }
+
+  updateBubble() {
+    const arenaBounds = arena.getBoundingClientRect();
+    const objectBounds = this.element.getBoundingClientRect();
+    this.bubble.style.left =
+      `${objectBounds.left + objectBounds.width / 2 - arenaBounds.left}px`;
+    this.bubble.style.top =
+      `${objectBounds.top - arenaBounds.top - 10}px`;
   }
 
   swipeAnimation() {

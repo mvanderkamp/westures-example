@@ -81,7 +81,29 @@
       pointer-events: none;
     }
 
-    .object:active,
+    .tap-bubble {
+      position: absolute;
+      z-index: 3;
+      padding: 8px 11px;
+      border: 1px solid rgba(38, 48, 46, 0.18);
+      border-radius: 999px;
+      color: rgba(38, 48, 46, 0.8);
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: 0 8px 20px rgba(38, 48, 46, 0.12);
+      font: 600 0.62rem/1 system-ui, sans-serif;
+      letter-spacing: 0.08em;
+      text-align: center;
+      text-transform: uppercase;
+      transform: translate(-50%, -100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms ease;
+    }
+
+    .tap-bubble.is-visible {
+      opacity: 1;
+    }
+
     .object.is-active {
       cursor: grabbing;
       filter: drop-shadow(0 18px 12px rgba(38, 48, 46, 0.2));
@@ -227,6 +249,12 @@
       background: #c8b6d9;
     }
 
+    .object--thing-e {
+      top: 59%;
+      left: 68%;
+      background: #e8c8a4;
+    }
+
     .hint {
       position: absolute;
       right: 22px;
@@ -263,6 +291,11 @@
         top: 68%;
         left: 8%;
       }
+
+      .object--thing-e {
+        top: 70%;
+        left: 55%;
+      }
     }
   </style>
 </head>
@@ -270,13 +303,34 @@
 <body>
   <main id="arena" aria-label="Westures gesture playground">
     <output id="gesture-readout" aria-live="polite">touch something</output>
-    <div class="object object--thing object--thing-a" data-shape="circle"></div>
-    <div class="object object--thing object--thing-b" data-shape="square"></div>
-    <div class="object object--thing object--thing-c" data-shape="oval"></div>
-    <div class="object object--thing object--thing-d" data-shape="pill"></div>
+    <div
+      class="object object--thing object--thing-a"
+      data-shape="circle"
+      data-tap="single"
+    ></div>
+    <div
+      class="object object--thing object--thing-b"
+      data-shape="square"
+      data-tap="double"
+    ></div>
+    <div
+      class="object object--thing object--thing-c"
+      data-shape="oval"
+      data-tap="quickFive"
+    ></div>
+    <div
+      class="object object--thing object--thing-d"
+      data-shape="pill"
+      data-tap="slow"
+    ></div>
+    <div
+      class="object object--thing object--thing-e"
+      data-shape="circle"
+      data-tap="twoSlow"
+    ></div>
     <p class="hint">
-      drag · pinch · rotate · swipe<br>
-      ctrl + drag (swivel + pull)
+      press (shape) · pan · pinch · rotate · swipe<br>
+      ctrl + drag: swivel + pull
     </p>
   </main>
 
