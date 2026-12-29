@@ -6,6 +6,7 @@ const arena = document.querySelector('#arena');
 const readout = document.querySelector('#gesture-readout');
 const objects = document.querySelectorAll('.object');
 const playthings = [];
+const announcedGestures = new Set();
 
 const SIXTY_FPS = 1000 / 60;
 const FRICTION = 0.95;
@@ -22,33 +23,33 @@ const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
 const POINTER_CLASSES = ['square-pointer-left', 'square-pointer-right'];
 const TAP_VARIANTS = {
   single: {
-    label: 'TAP',
+    label:       'TAP',
     instruction: 'Tap to change color',
-    options: {},
+    options:     {},
   },
   double: {
-    label: 'DOUBLE TAP',
+    label:       'DOUBLE TAP',
     instruction: 'Double tap to change color',
-    options: { numTaps: 2 },
+    options:     { numTaps: 2 },
   },
   quickFive: {
-    label: 'FIVE QUICK TAPS',
+    label:       'FIVE QUICK TAPS',
     instruction: 'Tap five times quickly to change color',
-    options: { maxDelay: 1000, maxRetain: 1000, numTaps: 5 },
+    options:     { maxDelay: 1000, maxRetain: 1000, numTaps: 5 },
   },
   slow: {
-    label: 'SLOW TAP',
+    label:       'SLOW TAP',
     instruction: 'Tap slowly to change color',
-    options: { minDelay: 300, maxDelay: 1000 },
+    options:     { minDelay: 300, maxDelay: 1000 },
   },
   twoSlow: {
-    label: 'TWO SLOW TAPS',
+    label:       'TWO SLOW TAPS',
     instruction: 'Tap twice slowly to change color',
-    options: {
-      minDelay: 300,
-      maxDelay: 1000,
+    options:     {
+      minDelay:  300,
+      maxDelay:  1000,
       maxRetain: 2000,
-      numTaps: 2,
+      numTaps:   2,
     },
   },
 };
@@ -90,9 +91,9 @@ function reduce(value) {
   return Math.abs(value) < MIN_VELOCITY ? 0 : value;
 }
 
-function announce(gesture, event) {
-  const modifier = event && event.ctrlKey ? 'CTRL + ' : '';
-  readout.innerText = `${modifier}${gesture}`;
+function announce(gesture) {
+  announcedGestures.add(gesture);
+  readout.innerText = [...announcedGestures].join(' + ');
 }
 
 function getAxes(polygon) {
@@ -232,14 +233,15 @@ class Plaything {
       this.element,
       (data) => {
         if (data.phase === 'start') {
-          clearTimeout(this.activeTimer);
+          announcedGestures.clear();
+          window.clearTimeout(this.activeTimer);
           this.element.classList.add('is-active');
           this.animate = true;
           window.requestAnimationFrame(this.updateFn);
           clearInterval(this.swipeInterval);
         } else if (data.phase === 'end' && data.active.length === 0) {
-          clearTimeout(this.activeTimer);
-          this.activeTimer = setTimeout(() => {
+          window.clearTimeout(this.activeTimer);
+          this.activeTimer = window.setTimeout(() => {
             this.element.classList.remove('is-active');
           }, SHADOW_HIDE_DELAY);
           this.animate = false;
@@ -253,7 +255,7 @@ class Plaything {
     region.addGesture(new westures.Pan(
       this.element,
       (data) => {
-        announce('PAN', data.event);
+        announce('PAN');
         this.x += data.translation.x;
         this.y += data.translation.y;
         resolveAllCollisions();
@@ -264,7 +266,7 @@ class Plaything {
     region.addGesture(new westures.Pinch(
       this.element,
       (data) => {
-        announce('PINCH', data.event);
+        announce('PINCH');
         this.setScale(this.scale * data.scale);
       },
       { disableKeys: ['ctrlKey'] },
@@ -273,7 +275,7 @@ class Plaything {
     region.addGesture(new westures.Rotate(
       this.element,
       (data) => {
-        announce('ROTATE', data.event);
+        announce('ROTATE');
         this.rotation += data.rotation;
       },
     ));
@@ -281,7 +283,7 @@ class Plaything {
     region.addGesture(new westures.Swipe(
       this.element,
       (data) => {
-        announce('SWIPE', data.event);
+        announce('SWIPE');
         const velocity = Math.min(data.velocity, MAX_VELOCITY);
         this.velocityX = velocity * Math.cos(data.direction) * SWIPE_MULTIPLIER;
         this.velocityY = velocity * Math.sin(data.direction) * SWIPE_MULTIPLIER;
@@ -292,7 +294,7 @@ class Plaything {
     region.addGesture(new westures.Swivel(
       this.element,
       (data) => {
-        announce('SWIVEL', data.event);
+        announce('SWIVEL');
         this.rotation += data.rotation;
       },
       {
@@ -304,7 +306,7 @@ class Plaything {
     region.addGesture(new westures.Pull(
       this.element,
       (data) => {
-        announce('PULL', data.event);
+        announce('PULL');
         this.setScale(this.scale * data.scale);
       },
       {
@@ -366,14 +368,14 @@ class Plaything {
   }
 
   updateBubbleVisibility() {
-    clearTimeout(this.bubbleTimer);
+    window.clearTimeout(this.bubbleTimer);
     this.bubble.classList.remove('is-visible');
 
     if (!this.pointerInside || this.activePointers.size > 0) {
       return;
     }
 
-    this.bubbleTimer = setTimeout(() => {
+    this.bubbleTimer = window.setTimeout(() => {
       if (this.pointerInside && this.activePointers.size === 0) {
         this.bubble.classList.add('is-visible');
         this.updateBubble();
