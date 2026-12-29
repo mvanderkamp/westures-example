@@ -1,16 +1,18 @@
-# Westures Example
+# Westures Playground
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/mvanderkamp/westures-example/blob/main/LICENSE)
 
-An interactive browser demo for the [Westures](https://github.com/mvanderkamp/westures) gesture library.
+An interactive browser playground for the [Westures](https://github.com/mvanderkamp/westures) gesture library.
 
-The demo includes examples of:
+Play with three identical, deliberately asymmetric objects and watch the recognized gesture appear above the arena:
 
-- Tap and press gestures
-- Pan, pinch, rotate, swivel, and pull gestures
-- Swipe momentum
-- Multi-gesture combinations
-- Configurable tap timing and tap counts
+- Drag
+- Pinch
+- Rotate
+- Flick
+- Tap and press
+- Hold `Ctrl` while dragging to swivel
+- Hold `Ctrl` while pinching to pull
 
 ## Run locally
 
@@ -21,10 +23,10 @@ npm install --ignore-scripts
 npm run build
 ```
 
-Open `index.html` in a browser. Touch-enabled devices can use the gesture controls directly; on desktop, hold `Ctrl` to try the combined swivel and pull interactions.
+Open `index.html` in a browser. The objects work with touch and pointer input.
 
 ## Project structure
 
-- `sample.js` - Demo setup and gesture examples
+- `sample.js` - Gesture setup and object behavior
 - `index.html` - Demo page and styling
 - `dist/` - build output for testing and deployment

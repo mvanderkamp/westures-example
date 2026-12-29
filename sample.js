@@ -2,189 +2,398 @@
 
 const westures = require('westures');
 const region = new westures.Region();
-const container = document.querySelector('#container');
+const arena = document.querySelector('#arena');
+const readout = document.querySelector('#gesture-readout');
+const objects = document.querySelectorAll('.object');
+const playthings = [];
+const announcedGestures = new Set();
 
 const SIXTY_FPS = 1000 / 60;
 const FRICTION = 0.95;
-const MULTI = 7;
-const LIMIT = 0.1;
-const MAX_V = 7;
-
-function random8Bit() {
-  return Math.floor(Math.random() * 256);
-}
+const BOUNCE = 0.85;
+const SWIPE_MULTIPLIER = 7;
+const MAX_VELOCITY = 7;
+const MIN_VELOCITY = 0.1;
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 1.8;
+const HOVER_DELAY = 1500;
+const SHADOW_HIDE_DELAY = 500;
+const SHAPES = ['circle', 'square', 'oval', 'pill'];
+const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
+const POINTER_CLASSES = ['square-pointer-left', 'square-pointer-right'];
+const TAP_VARIANTS = {
+  single: {
+    label:       'TAP',
+    instruction: 'Tap to change color',
+    options:     {},
+  },
+  double: {
+    label:       'DOUBLE TAP',
+    instruction: 'Double tap to change color',
+    options:     { numTaps: 2 },
+  },
+  quickFive: {
+    label:       'FIVE QUICK TAPS',
+    instruction: 'Tap five times quickly to change color',
+    options:     { maxDelay: 1000, maxRetain: 1000, numTaps: 5 },
+  },
+  slow: {
+    label:       'SLOW TAP',
+    instruction: 'Tap slowly to change color',
+    options:     { minDelay: 300, maxDelay: 1000 },
+  },
+  twoSlow: {
+    label:       'TWO SLOW TAPS',
+    instruction: 'Tap twice slowly to change color',
+    options:     {
+      minDelay:  300,
+      maxDelay:  1000,
+      maxRetain: 2000,
+      numTaps:   2,
+    },
+  },
+};
+const COLORS = [
+  '#f1c4a5',
+  '#f4d36f',
+  '#b8d98a',
+  '#9dc7c6',
+  '#9db9d8',
+  '#c8b6d9',
+  '#e6a6c1',
+  '#ef9a9a',
+  '#f0d9b5',
+  '#e6b566',
+  '#d8e58b',
+  '#79bfa8',
+  '#79b7c7',
+  '#8299cf',
+  '#a78dcc',
+  '#d48ec1',
+  '#dd8b72',
+  '#e8c8a4',
+  '#f3b7c8',
+  '#d9b5a5',
+  '#b8c8e8',
+  '#a8d5c4',
+  '#dec1ef',
+  '#f2c0a3',
+  '#c2d5a4',
+  '#a7c7d8',
+  '#d5b3c2',
+  '#efc77f',
+  '#b5d5e5',
+  '#d2c0a8',
+];
 
 function reduce(value) {
   value *= FRICTION;
-  return (Math.abs(value) < LIMIT) ? 0 : value;
+  return Math.abs(value) < MIN_VELOCITY ? 0 : value;
 }
 
-/**
- * Provides an interactable element using westures.
- */
-class Interactable {
-  constructor(name, color) {
-    this.element = document.createElement('div');
-    this.element.style.backgroundColor = color;
+function announce(gesture) {
+  announcedGestures.add(gesture);
+  readout.innerText = [...announcedGestures].join(' + ');
+}
 
-    this.label = document.createElement('h1');
-    this.label.innerText = name;
+function getAxes(polygon) {
+  return polygon.map((point, index) => {
+    const next = polygon[(index + 1) % polygon.length];
+    const edgeX = next.x - point.x;
+    const edgeY = next.y - point.y;
+    const length = Math.hypot(edgeX, edgeY);
+    return { x: -edgeY / length, y: edgeX / length };
+  });
+}
 
-    this.element.appendChild(this.label);
-    container.appendChild(this.element);
+function project(polygon, axis) {
+  const values = polygon.map((point) => point.x * axis.x + point.y * axis.y);
+  return {
+    min: Math.min(...values),
+    max: Math.max(...values),
+  };
+}
 
-    this.rotation = 0;
+function getCollision(polygonA, polygonB, centerA, centerB) {
+  const axes = [...getAxes(polygonA), ...getAxes(polygonB)];
+  let smallestOverlap = Infinity;
+  let collisionAxis = null;
+
+  for (const axis of axes) {
+    const projectionA = project(polygonA, axis);
+    const projectionB = project(polygonB, axis);
+    const overlap = Math.min(projectionA.max, projectionB.max) -
+      Math.max(projectionA.min, projectionB.min);
+    if (overlap <= 0) {
+      return null;
+    }
+    if (overlap < smallestOverlap) {
+      smallestOverlap = overlap;
+      collisionAxis = axis;
+    }
+  }
+
+  const directionX = centerA.x - centerB.x;
+  const directionY = centerA.y - centerB.y;
+  if (directionX * collisionAxis.x + directionY * collisionAxis.y < 0) {
+    collisionAxis = {
+      x: -collisionAxis.x,
+      y: -collisionAxis.y,
+    };
+  }
+
+  return {
+    axis:    collisionAxis,
+    overlap: smallestOverlap,
+  };
+}
+
+function resolveAllCollisions() {
+  playthings.forEach((plaything) => plaything.bounceOffWalls());
+
+  for (let pass = 0; pass < playthings.length; pass++) {
+    let foundCollision = false;
+
+    for (let index = 0; index < playthings.length; index++) {
+      for (let next = index + 1; next < playthings.length; next++) {
+        if (playthings[index].resolveCollision(playthings[next])) {
+          foundCollision = true;
+        }
+      }
+    }
+
+    playthings.forEach((plaything) => plaything.bounceOffWalls());
+    if (!foundCollision) {
+      return;
+    }
+  }
+}
+
+class Plaything {
+  constructor(element) {
+    this.element = element;
+    this.shapeIndex = Math.max(0, SHAPES.indexOf(element.dataset.shape));
+    const tapVariant = TAP_VARIANTS[element.dataset.tap];
+    this.tapVariant = tapVariant || TAP_VARIANTS.single;
+    const randomRotation = Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2;
+    this.rotation = SHAPES[this.shapeIndex] === 'pill'
+      ? Math.PI / 2 : randomRotation;
+    this.squarePointerSide = this.rotation > 0 ? 'left' : 'right';
+    this.shade = document.createElement('span');
+    this.shade.className = 'shade';
+    this.element.appendChild(this.shade);
+    this.element.setAttribute('aria-label', this.tapVariant.label);
+    this.bubble = document.createElement('output');
+    this.bubble.className = 'tap-bubble';
+    this.bubble.innerText = this.tapVariant.instruction;
+    arena.appendChild(this.bubble);
+    this.alwaysShowBubble =
+      window.matchMedia('(max-width: 600px)').matches;
+    this.pointerInside = false;
+    this.activePointers = new Set();
+    this.bubbleTimer = null;
+    this.element.addEventListener('pointerenter', () => {
+      this.pointerInside = true;
+      this.updateBubbleVisibility();
+    });
+    this.element.addEventListener('pointerleave', () => {
+      this.pointerInside = false;
+      this.updateBubbleVisibility();
+    });
+    this.element.addEventListener('pointerdown', (event) => {
+      this.activePointers.add(event.pointerId);
+      this.updateBubbleVisibility();
+    });
+    this.element.addEventListener('pointerup', (event) => {
+      this.activePointers.delete(event.pointerId);
+      this.updateBubbleVisibility();
+    });
+    this.element.addEventListener('pointercancel', (event) => {
+      this.activePointers.delete(event.pointerId);
+      this.updateBubbleVisibility();
+    });
+    this.updateBubbleVisibility();
+    this.updateShape();
     this.scale = 1;
     this.x = 0;
     this.y = 0;
     this.velocityX = 0;
     this.velocityY = 0;
-
+    this.colorIndex = 0;
+    this.swipeInterval = null;
+    this.activeTimer = null;
     this.animate = false;
-    this.update_fn = this.update.bind(this);
-    this.swipe_interval = null;
-    this.swipe_fn = this.swipeAnimation.bind(this);
+    this.updateFn = this.update.bind(this);
+    this.swipeFn = this.swipeAnimation.bind(this);
 
-    this.setupTracking();
+    this.addTracking();
+    this.addGestures();
+    this.update();
   }
 
-  /**
-   * Setups up tracking of the interactable element.
-   */
-  setupTracking() {
-    const fns = {
-      end:   (data) => {
-        if (data.active.length == 0) {
+  addTracking() {
+    region.addGesture(new westures.Track(
+      this.element,
+      (data) => {
+        if (data.phase === 'start') {
+          announcedGestures.clear();
+          window.clearTimeout(this.activeTimer);
+          this.element.classList.add('is-active');
+          this.animate = true;
+          window.requestAnimationFrame(this.updateFn);
+          clearInterval(this.swipeInterval);
+        } else if (data.phase === 'end' && data.active.length === 0) {
+          window.clearTimeout(this.activeTimer);
+          this.activeTimer = window.setTimeout(() => {
+            this.element.classList.remove('is-active');
+          }, SHADOW_HIDE_DELAY);
           this.animate = false;
         }
       },
-      start: () => {
-        this.animate = true;
-        window.requestAnimationFrame(this.update_fn);
-        clearInterval(this.swipe_interval);
-      },
-    };
-    region.addGesture(new westures.Track(
-      this.element,
-      (data) => fns[data.phase](data),
-      { phases: Object.keys(fns) },
+      { phases: ['start', 'end'] },
     ));
   }
 
-  randomBackground() {
-    const R = random8Bit();
-    const G = random8Bit();
-    const B = random8Bit();
-    this.element.style.backgroundColor = `rgb(${R}, ${G}, ${B})`;
-  }
-
-  addTap(options) {
-    region.addGesture(new westures.Tap(
-      this.element,
-      () => {
-        this.randomBackground();
-      },
-      options,
-    ));
-    return this;
-  }
-
-  addPress(options) {
-    region.addGesture(new westures.Press(
-      this.element,
-      () => {
-        this.randomBackground();
-      },
-      options,
-    ));
-    return this;
-  }
-
-  addRotate(options) {
-    region.addGesture(new westures.Rotate(
-      this.element,
-      (data) => {
-        this.rotation += data.rotation;
-      },
-      options,
-    ));
-    return this;
-  }
-
-  addPan(options) {
+  addGestures() {
     region.addGesture(new westures.Pan(
       this.element,
       (data) => {
+        announce('PAN');
         this.x += data.translation.x;
         this.y += data.translation.y;
+        resolveAllCollisions();
       },
-      options,
+      { disableKeys: ['ctrlKey'] },
     ));
-    return this;
-  }
 
-  addSwipe(options) {
-    region.addGesture(new westures.Swipe(
-      this.element,
-      (data) => {
-        const velocity = data.velocity > MAX_V ? MAX_V : data.velocity;
-        this.velocityX = velocity * Math.cos(data.direction) * MULTI;
-        this.velocityY = velocity * Math.sin(data.direction) * MULTI;
-        this.swipe_interval = setInterval(this.swipe_fn, SIXTY_FPS);
-      },
-      options,
-    ));
-    return this;
-  }
-
-  addSwivel(options) {
-    region.addGesture(new westures.Swivel(
-      this.element,
-      (data) => {
-        this.rotation += data.rotation;
-      },
-      {
-        pivotCenter: this.element,
-        ...options,
-      },
-    ));
-    return this;
-  }
-
-  addPinch(options) {
     region.addGesture(new westures.Pinch(
       this.element,
       (data) => {
-        this.scale *= data.scale;
+        announce('PINCH');
+        this.setScale(this.scale * data.scale);
       },
-      options,
+      { disableKeys: ['ctrlKey'] },
     ));
-    return this;
-  }
 
-  addPull(options) {
+    region.addGesture(new westures.Rotate(
+      this.element,
+      (data) => {
+        announce('ROTATE');
+        this.rotation += data.rotation;
+      },
+    ));
+
+    region.addGesture(new westures.Swipe(
+      this.element,
+      (data) => {
+        announce('SWIPE');
+        const velocity = Math.min(data.velocity, MAX_VELOCITY);
+        this.velocityX = velocity * Math.cos(data.direction) * SWIPE_MULTIPLIER;
+        this.velocityY = velocity * Math.sin(data.direction) * SWIPE_MULTIPLIER;
+        this.startMomentum();
+      },
+    ));
+
+    region.addGesture(new westures.Swivel(
+      this.element,
+      (data) => {
+        announce('SWIVEL');
+        this.rotation += data.rotation;
+      },
+      {
+        enableKeys:  ['ctrlKey'],
+        pivotCenter: this.element,
+      },
+    ));
+
     region.addGesture(new westures.Pull(
       this.element,
       (data) => {
-        this.scale *= data.scale;
+        announce('PULL');
+        this.setScale(this.scale * data.scale);
       },
       {
+        enableKeys:  ['ctrlKey'],
         pivotCenter: this.element,
-        ...options,
       },
     ));
-    return this;
+
+    region.addGesture(new westures.Tap(
+      this.element,
+      () => {
+        const offset = 1 + Math.floor(Math.random() * (COLORS.length - 1));
+        this.colorIndex = (this.colorIndex + offset) % COLORS.length;
+        this.element.style.backgroundColor = COLORS[this.colorIndex];
+        announce(this.tapVariant.label);
+      },
+      this.tapVariant.options,
+    ));
+
+    region.addGesture(new westures.Press(
+      this.element,
+      () => {
+        this.shapeIndex = (this.shapeIndex + 1) % SHAPES.length;
+        this.updateShape();
+        announce('PRESS');
+      },
+    ));
+  }
+
+  setScale(scale) {
+    this.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+  }
+
+  updateShape() {
+    const shape = SHAPES[this.shapeIndex];
+    this.element.classList.remove(...SHAPE_CLASSES, ...POINTER_CLASSES);
+    if (shape !== 'circle') {
+      this.element.classList.add(`is-${shape}`);
+    }
+    if (shape === 'square') {
+      this.element.classList.add(`square-pointer-${this.squarePointerSide}`);
+    }
   }
 
   update() {
-    const rotate = `rotate(${this.rotation}rad) `;
-    const translate = `translate(${this.x}px, ${this.y}px) `;
-    const scale = `scale(${this.scale}) `;
-    this.element.style.transform = translate + rotate + scale;
-
+    this.render();
     if (this.animate) {
-      window.requestAnimationFrame(this.update_fn);
+      window.requestAnimationFrame(this.updateFn);
     }
+  }
+
+  render() {
+    this.element.style.transform =
+      `translate(${this.x}px, ${this.y}px) ` +
+      `rotate(${this.rotation}rad) scale(${this.scale})`;
+    if (this.bubble.classList.contains('is-visible')) {
+      this.updateBubble();
+    }
+  }
+
+  updateBubbleVisibility() {
+    window.clearTimeout(this.bubbleTimer);
+    this.bubble.classList.remove('is-visible');
+
+    const shouldShow = this.alwaysShowBubble || this.pointerInside;
+    if (!shouldShow || this.activePointers.size > 0) {
+      return;
+    }
+
+    this.bubbleTimer = window.setTimeout(() => {
+      if (shouldShow && this.activePointers.size === 0) {
+        this.bubble.classList.add('is-visible');
+        this.updateBubble();
+      }
+    }, HOVER_DELAY);
+  }
+
+  updateBubble() {
+    const arenaBounds = arena.getBoundingClientRect();
+    const objectBounds = this.element.getBoundingClientRect();
+    this.bubble.style.left =
+      `${objectBounds.left + objectBounds.width / 2 - arenaBounds.left}px`;
+    this.bubble.style.top =
+      `${objectBounds.top - arenaBounds.top - 10}px`;
   }
 
   swipeAnimation() {
@@ -192,67 +401,155 @@ class Interactable {
     this.y += this.velocityY;
     this.velocityX = reduce(this.velocityX);
     this.velocityY = reduce(this.velocityY);
-    if (this.velocityY === 0 && this.velocityX === 0) {
-      clearInterval(this.swipe_interval);
+    this.bounceOffWalls();
+    resolveAllCollisions();
+    this.bounceOffWalls();
+    if (this.velocityX === 0 && this.velocityY === 0) {
+      clearInterval(this.swipeInterval);
+      this.swipeInterval = null;
+      this.animate = false;
     }
-    window.requestAnimationFrame(this.update_fn);
+    window.requestAnimationFrame(this.updateFn);
+  }
+
+  startMomentum() {
+    this.animate = true;
+    clearInterval(this.swipeInterval);
+    this.swipeInterval = setInterval(this.swipeFn, SIXTY_FPS);
+    window.requestAnimationFrame(this.updateFn);
+  }
+
+  bounceOffWalls() {
+    this.render();
+    const arenaBounds = arena.getBoundingClientRect();
+    const objectBounds = this.element.getBoundingClientRect();
+
+    if (objectBounds.left < arenaBounds.left) {
+      this.x += arenaBounds.left - objectBounds.left;
+      this.velocityX = Math.abs(this.velocityX) * BOUNCE;
+    } else if (objectBounds.right > arenaBounds.right) {
+      this.x -= objectBounds.right - arenaBounds.right;
+      this.velocityX = -Math.abs(this.velocityX) * BOUNCE;
+    }
+
+    if (objectBounds.top < arenaBounds.top) {
+      this.y += arenaBounds.top - objectBounds.top;
+      this.velocityY = Math.abs(this.velocityY) * BOUNCE;
+    } else if (objectBounds.bottom > arenaBounds.bottom) {
+      this.y -= objectBounds.bottom - arenaBounds.bottom;
+      this.velocityY = -Math.abs(this.velocityY) * BOUNCE;
+    }
+  }
+
+  resolveCollision(other) {
+    this.render();
+    other.render();
+    const current = this.element.getBoundingClientRect();
+    const currentCenter = {
+      x: current.left + current.width / 2,
+      y: current.top + current.height / 2,
+    };
+    const currentPolygon = this.getCollisionPolygon(currentCenter);
+
+    const target = other.element.getBoundingClientRect();
+    const targetCenter = {
+      x: target.left + target.width / 2,
+      y: target.top + target.height / 2,
+    };
+    const collision = getCollision(
+      currentPolygon,
+      other.getCollisionPolygon(targetCenter),
+      currentCenter,
+      targetCenter,
+    );
+    if (!collision) {
+      return false;
+    }
+
+    const { axis, overlap } = collision;
+    const normalX = axis.x;
+    const normalY = axis.y;
+    this.x += normalX * overlap / 2;
+    this.y += normalY * overlap / 2;
+    other.x -= normalX * overlap / 2;
+    other.y -= normalY * overlap / 2;
+
+    const relativeVelocity =
+      (this.velocityX - other.velocityX) * normalX +
+      (this.velocityY - other.velocityY) * normalY;
+    if (relativeVelocity < 0) {
+      const impulse = -relativeVelocity * BOUNCE;
+      this.velocityX += normalX * impulse;
+      this.velocityY += normalY * impulse;
+      other.velocityX -= normalX * impulse;
+      other.velocityY -= normalY * impulse;
+      if (!other.swipeInterval) {
+        other.startMomentum();
+      }
+    }
+
+    this.render();
+    other.render();
+    other.bounceOffWalls();
+    return true;
+  }
+
+  getCollisionPolygon(center) {
+    const shape = SHAPES[this.shapeIndex];
+    const halfWidth = this.element.offsetWidth * this.scale / 2;
+    const halfHeight = this.element.offsetHeight * this.scale / 2;
+    // Each shape branch assigns the complete polygon.
+    // eslint-disable-next-line init-declarations
+    let points;
+
+    if (shape === 'circle') {
+      const halfSize = Math.min(halfWidth, halfHeight);
+      points = Array.from({ length: 16 }, (_, index) => {
+        const angle = (Math.PI * 2 * index) / 16;
+        return { x: Math.cos(angle) * halfSize, y: Math.sin(angle) * halfSize };
+      });
+    } else if (shape === 'oval') {
+      points = Array.from({ length: 16 }, (_, index) => {
+        const angle = (Math.PI * 2 * index) / 16;
+        return {
+          x: Math.cos(angle) * halfWidth,
+          y: Math.sin(angle) * halfHeight,
+        };
+      });
+    } else if (shape === 'pill') {
+      const endRadius = halfHeight;
+      const straightHalf = halfWidth - endRadius;
+      points = [];
+      for (let index = 0; index < 8; index++) {
+        const angle = -Math.PI / 2 + (Math.PI * index) / 7;
+        points.push({
+          x: straightHalf + Math.cos(angle) * endRadius,
+          y: Math.sin(angle) * endRadius,
+        });
+      }
+      for (let index = 0; index < 8; index++) {
+        const angle = Math.PI / 2 + (Math.PI * index) / 7;
+        points.push({
+          x: -straightHalf + Math.cos(angle) * endRadius,
+          y: Math.sin(angle) * endRadius,
+        });
+      }
+    } else {
+      points = [
+        { x: -halfWidth, y: -halfHeight },
+        { x: halfWidth, y: -halfHeight },
+        { x: halfWidth, y: halfHeight },
+        { x: -halfWidth, y: halfHeight },
+      ];
+    }
+
+    return points.map((point) => ({
+      x: center.x + point.x * Math.cos(this.rotation) -
+        point.y * Math.sin(this.rotation),
+      y: center.y + point.x * Math.sin(this.rotation) +
+        point.y * Math.cos(this.rotation),
+    }));
   }
 }
 
-/* ========================================================================== */
-
-const NUM_COLOURS = 13;
-const INTERVAL = Math.floor(360 / NUM_COLOURS);
-const PALETTE = [];
-
-// Generate a Pastel Rainbow
-for (let i = 0; i < NUM_COLOURS; i++) {
-  const hue = INTERVAL * i;
-  PALETTE.push(`hsl(${hue}, 100%, 75%)`);
-}
-
-let cidx = 0;
-function nextColour() {
-  return PALETTE[cidx++];
-}
-
-// Basic gestures
-new Interactable('TAP',    nextColour()).addTap();
-new Interactable('PAN',    nextColour()).addPan();
-new Interactable('PINCH',  nextColour()).addPinch();
-new Interactable('ROTATE', nextColour()).addRotate();
-new Interactable('SWIPE',  nextColour()).addSwipe();
-new Interactable('PRESS',  nextColour()).addPress();
-new Interactable('SWIVEL', nextColour()).addSwivel();
-new Interactable('PULL',   nextColour()).addPull();
-
-// Mix and match!
-// new Interactable('ROTATE and SWIVEL', 'forestgreen').addRotate().addSwivel();
-new Interactable(
-  'TAP, PAN, PINCH, SWIPE, and ROTATE\n(desktop: CTRL to SWIVEL and PULL)',
-  nextColour(),
-).addTap()
-  .addPan({ disableKeys: ['ctrlKey'] })
-  .addPinch()
-  .addRotate()
-  .addSwipe()
-  .addSwivel({ enableKeys: ['ctrlKey'] })
-  .addPull({ enableKeys: ['ctrlKey'] });
-new Interactable('QUICK DOUBLE TAP', nextColour()).addTap({
-  numTaps: 2,
-});
-new Interactable('FIVE QUICK TAPS', nextColour()).addTap({
-  maxDelay:  1000,
-  maxRetain: 1000,
-  numTaps:   5,
-});
-new Interactable('SLOW TAP', nextColour()).addTap({
-  minDelay: 300,
-  maxDelay: 1000,
-});
-new Interactable('TWO SLOW TAPS', nextColour()).addTap({
-  minDelay:  300,
-  maxDelay:  1000,
-  maxRetain: 2000,
-  numTaps:   2,
-});
+objects.forEach((object) => playthings.push(new Plaything(object)));
