@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Simple static example page of the Westures library in action",
   "author": "Michael van der Kamp <mvanderkamp.catchy748@simplelogin.com>",
-  "license": "ISC",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mvanderkamp/westures-example.git"
