@@ -3,39 +3,240 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport"
-      content="user-scalable=no,
-      width=device-width,
-      initial-scale=1,
-      maximum-scale=1">
-  <title>Westures Example</title>
+      content="user-scalable=no, width=device-width, initial-scale=1">
+  <title>Westures Playground</title>
 
   <style>
+    :root {
+      --ink: #26302e;
+      --arena: #dce8e2;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
     body {
-      background-color: #444444;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
     }
 
-    div {
-      display: flex;
-      padding: 50px;
-      margin: 0.25em;
+    body {
+      color: var(--ink);
+      background: var(--arena);
+      font-family: system-ui, sans-serif;
     }
 
-    #container {
-      display: flex;
-      flex-flow: row wrap;
-      align-content: space-around;
-      justify-content: space-around;
+    #arena {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--arena);
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.28) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.28) 1px, transparent 1px);
+      background-size: 36px 36px;
+      touch-action: none;
     }
 
-    .label {
-      color: black;
-      font-size: large;
+    #gesture-readout {
+      position: absolute;
+      z-index: 2;
+      top: 22px;
+      left: 50%;
+      min-width: 170px;
+      padding: 9px 14px;
+      border: 1px solid rgba(38, 48, 46, 0.18);
+      border-radius: 999px;
+      color: rgba(38, 48, 46, 0.75);
+      background: rgba(255, 255, 255, 0.35);
+      font: 600 0.7rem/1 system-ui, sans-serif;
+      letter-spacing: 0.13em;
+      text-align: center;
+      text-transform: uppercase;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .object {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      will-change: transform;
+    }
+
+    .object:active,
+    .object.is-active {
+      cursor: grabbing;
+      filter: drop-shadow(0 18px 12px rgba(38, 48, 46, 0.2));
+    }
+
+    .object--thing {
+      width: clamp(145px, 20vw, 220px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #f1c4a5;
+      box-shadow: inset -16px -13px 0 rgba(202, 126, 103, 0.17);
+    }
+
+    .object--thing-a {
+      top: 24%;
+      left: 21%;
+    }
+
+    .object--thing::before {
+      position: absolute;
+      top: 14%;
+      left: 45%;
+      width: 10%;
+      height: 30%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.62);
+      content: '';
+    }
+
+    .object--thing::after {
+      position: absolute;
+      top: 25%;
+      left: 45%;
+      width: 10%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: rgba(38, 48, 46, 0.32);
+      content: '';
+    }
+
+    .object.is-square {
+      border-radius: 22%;
+    }
+
+    .object.is-oval {
+      aspect-ratio: 1.25;
+      border-radius: 50%;
+      filter: drop-shadow(0 12px 6px rgba(38, 48, 46, 0.14));
+    }
+
+    .object.is-pill {
+      aspect-ratio: 1.65;
+      border-radius: 999px;
+      filter: drop-shadow(0 12px 6px rgba(38, 48, 46, 0.14));
+    }
+
+    .object.is-square::before {
+      top: 12%;
+      left: 42%;
+      width: 16%;
+      height: 16%;
+      border-radius: 0;
+      transform: rotate(45deg);
+    }
+
+    .object.is-square::after {
+      top: 42%;
+      left: 14%;
+      width: 72%;
+      height: 10%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.62);
+    }
+
+    .object.is-oval::before {
+      display: none;
+    }
+
+    .object.is-oval::after {
+      top: 18%;
+      left: 43%;
+      width: 12%;
+      height: 64%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.62);
+      transform: rotate(-25deg);
+    }
+
+    .object.is-pill::before {
+      top: 22%;
+      left: 23%;
+      width: 8%;
+      height: 56%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.62);
+    }
+
+    .object.is-pill::after {
+      top: 22%;
+      left: 69%;
+      width: 8%;
+      height: 56%;
+      border-radius: 999px;
+      background: rgba(38, 48, 46, 0.32);
+    }
+
+    .object--thing-b {
+      top: 18%;
+      left: 57%;
+      background: #f4d36f;
+      box-shadow: inset -16px -13px 0 rgba(204, 164, 62, 0.17);
+    }
+
+    .object--thing-c {
+      top: 57%;
+      left: 42%;
+      background: #9dc7c6;
+      box-shadow: inset -16px -13px 0 rgba(78, 141, 143, 0.16);
+    }
+
+    .hint {
+      position: absolute;
+      right: 22px;
+      bottom: 18px;
+      color: rgba(38, 48, 46, 0.48);
+      font: 0.68rem/1.4 system-ui, sans-serif;
+      letter-spacing: 0.08em;
+      text-align: right;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    @media (max-width: 600px) {
+      #gesture-readout {
+        top: 14px;
+      }
+
+      .object--thing-a {
+        top: 25%;
+        left: 10%;
+      }
+
+      .object--thing-b {
+        top: 19%;
+        left: 55%;
+      }
+
+      .object--thing-c {
+        top: 58%;
+        left: 38%;
+      }
     }
   </style>
 </head>
 
 <body>
-  <div id='container'></div>
-  <script src='dist/sample.js'></script>
+  <main id="arena" aria-label="Westures gesture playground">
+    <output id="gesture-readout" aria-live="polite">touch something</output>
+    <div class="object object--thing object--thing-a"></div>
+    <div class="object object--thing object--thing-b"></div>
+    <div class="object object--thing object--thing-c"></div>
+    <p class="hint">drag · pinch · rotate · flick<br>ctrl + drag · ctrl + pinch</p>
+  </main>
+
+  <script src="dist/sample.js"></script>
 </body>
 </html>
