@@ -72,6 +72,15 @@
       will-change: transform;
     }
 
+    .shade {
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset -16px -13px 0 rgba(38, 48, 46, 0.14);
+      pointer-events: none;
+    }
+
     .object:active,
     .object.is-active {
       cursor: grabbing;
@@ -83,7 +92,6 @@
       aspect-ratio: 1;
       border-radius: 50%;
       background: #f1c4a5;
-      box-shadow: inset -16px -13px 0 rgba(202, 126, 103, 0.17);
     }
 
     .object--thing-a {
@@ -120,31 +128,58 @@
     .object.is-oval {
       aspect-ratio: 1.25;
       border-radius: 50%;
-      filter: drop-shadow(0 12px 6px rgba(38, 48, 46, 0.14));
     }
 
     .object.is-pill {
       aspect-ratio: 1.65;
       border-radius: 999px;
-      filter: drop-shadow(0 12px 6px rgba(38, 48, 46, 0.14));
     }
 
     .object.is-square::before {
-      top: 12%;
-      left: 42%;
-      width: 16%;
-      height: 16%;
-      border-radius: 0;
-      transform: rotate(45deg);
+      display: none;
     }
 
     .object.is-square::after {
+      display: none;
+    }
+
+    .object.is-square.square-pointer-left::before,
+    .object.is-square.square-pointer-right::before {
+      position: absolute;
+      display: block;
       top: 42%;
-      left: 14%;
-      width: 72%;
-      height: 10%;
+      width: 16%;
+      height: 16%;
+      border-radius: 0;
+      background: rgba(255, 255, 255, 0.62);
+      content: '';
+      transform: rotate(45deg);
+    }
+
+    .object.is-square.square-pointer-left::after,
+    .object.is-square.square-pointer-right::after {
+      position: absolute;
+      display: block;
+      top: 14%;
+      left: 45%;
+      width: 10%;
+      height: 72%;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.62);
+      content: '';
+    }
+
+    .object.is-square.square-pointer-left::before,
+    .object.is-square.square-pointer-right::before {
+      left: 12%;
+    }
+
+    .object.is-square.square-pointer-right::before {
+      left: 72%;
+    }
+
+    .object.is-square.square-pointer-right .shade {
+      box-shadow: inset 16px -13px 0 rgba(38, 48, 46, 0.14);
     }
 
     .object.is-oval::before {
@@ -171,26 +206,25 @@
     }
 
     .object.is-pill::after {
-      top: 22%;
-      left: 69%;
-      width: 8%;
-      height: 56%;
-      border-radius: 999px;
-      background: rgba(38, 48, 46, 0.32);
+      display: none;
     }
 
     .object--thing-b {
       top: 18%;
       left: 57%;
       background: #f4d36f;
-      box-shadow: inset -16px -13px 0 rgba(204, 164, 62, 0.17);
     }
 
     .object--thing-c {
       top: 57%;
       left: 42%;
       background: #9dc7c6;
-      box-shadow: inset -16px -13px 0 rgba(78, 141, 143, 0.16);
+    }
+
+    .object--thing-d {
+      top: 63%;
+      left: 14%;
+      background: #c8b6d9;
     }
 
     .hint {
@@ -224,6 +258,11 @@
         top: 58%;
         left: 38%;
       }
+
+      .object--thing-d {
+        top: 68%;
+        left: 8%;
+      }
     }
   </style>
 </head>
@@ -231,9 +270,10 @@
 <body>
   <main id="arena" aria-label="Westures gesture playground">
     <output id="gesture-readout" aria-live="polite">touch something</output>
-    <div class="object object--thing object--thing-a"></div>
-    <div class="object object--thing object--thing-b"></div>
-    <div class="object object--thing object--thing-c"></div>
+    <div class="object object--thing object--thing-a" data-shape="circle"></div>
+    <div class="object object--thing object--thing-b" data-shape="square"></div>
+    <div class="object object--thing object--thing-c" data-shape="oval"></div>
+    <div class="object object--thing object--thing-d" data-shape="pill"></div>
     <p class="hint">drag · pinch · rotate · flick<br>ctrl + drag · ctrl + pinch</p>
   </main>
 

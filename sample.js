@@ -100,7 +100,17 @@ class Plaything {
   constructor(element) {
     this.element = element;
     this.rotation = Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2;
-    this.shapeIndex = 0;
+    this.shapeIndex = Math.max(0, SHAPES.indexOf(element.dataset.shape));
+    this.squarePointerSide = this.rotation > 0 ? 'left' : 'right';
+    this.shade = document.createElement('span');
+    this.shade.className = 'shade';
+    this.element.appendChild(this.shade);
+    if (this.shapeIndex > 0) {
+      this.element.classList.add(`is-${SHAPES[this.shapeIndex]}`);
+    }
+    if (SHAPES[this.shapeIndex] === 'square') {
+      this.element.classList.add(`square-pointer-${this.squarePointerSide}`);
+    }
     this.scale = 1;
     this.x = 0;
     this.y = 0;
@@ -214,9 +224,14 @@ class Plaything {
           'is-square',
           'is-oval',
           'is-pill',
+          'square-pointer-left',
+          'square-pointer-right',
         );
         if (this.shapeIndex > 0) {
           this.element.classList.add(`is-${SHAPES[this.shapeIndex]}`);
+        }
+        if (SHAPES[this.shapeIndex] === 'square') {
+          this.element.classList.add(`square-pointer-${this.squarePointerSide}`);
         }
         announce('PRESS');
       },
