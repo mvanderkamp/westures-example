@@ -401,7 +401,7 @@ class Plaything {
           this.activeTimer = window.setTimeout(() => {
             this.element.classList.remove('is-active');
           }, SHADOW_HIDE_DELAY);
-          this.setAnimating(this.momentum);
+          this.setAnimating(this.momentum || this.geometryChanged);
         }
       },
       { phases: ['start', 'end', 'cancel'] },
@@ -549,7 +549,13 @@ class Plaything {
   stopIfIdle() {
     if (this.momentum && this.velocityX === 0 && this.velocityY === 0) {
       this.momentum = false;
-      this.setAnimating(this.activePointerCount > 0);
+    }
+    if (
+      !this.momentum &&
+      this.activePointerCount === 0 &&
+      !this.geometryChanged
+    ) {
+      this.setAnimating(false);
     }
   }
 
