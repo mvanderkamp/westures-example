@@ -96,6 +96,70 @@ function announce(gesture) {
   readout.innerText = [...announcedGestures].join(' + ');
 }
 
+// Defines local geometry; the shape applies scale and rotation.
+function createCollisionShape(getLocalPoints) {
+  return {
+    getPolygon(center, width, height, rotation) {
+      const points = getLocalPoints(width / 2, height / 2);
+      const cos = Math.cos(rotation);
+      const sin = Math.sin(rotation);
+
+      return points.map((point) => ({
+        x: center.x + point.x * cos - point.y * sin,
+        y: center.y + point.x * sin + point.y * cos,
+      }));
+    },
+  };
+}
+
+function getEllipsePoints(halfWidth, halfHeight) {
+  return Array.from({ length: 16 }, (_, index) => {
+    const angle = (Math.PI * 2 * index) / 16;
+    return {
+      x: Math.cos(angle) * halfWidth,
+      y: Math.sin(angle) * halfHeight,
+    };
+  });
+}
+
+const COLLISION_SHAPES = {
+  circle: createCollisionShape((halfWidth, halfHeight) => {
+    const halfSize = Math.min(halfWidth, halfHeight);
+    return getEllipsePoints(halfSize, halfSize);
+  }),
+  square: createCollisionShape((halfWidth, halfHeight) => [
+    { x: -halfWidth, y: -halfHeight },
+    { x: halfWidth, y: -halfHeight },
+    { x: halfWidth, y: halfHeight },
+    { x: -halfWidth, y: halfHeight },
+  ]),
+  oval: createCollisionShape((halfWidth, halfHeight) => {
+    return getEllipsePoints(halfWidth, halfHeight);
+  }),
+  pill: createCollisionShape((halfWidth, halfHeight) => {
+    const endRadius = halfHeight;
+    const straightHalf = halfWidth - endRadius;
+    const points = [];
+
+    for (let index = 0; index < 8; index++) {
+      const angle = -Math.PI / 2 + (Math.PI * index) / 7;
+      points.push({
+        x: straightHalf + Math.cos(angle) * endRadius,
+        y: Math.sin(angle) * endRadius,
+      });
+    }
+    for (let index = 0; index < 8; index++) {
+      const angle = Math.PI / 2 + (Math.PI * index) / 7;
+      points.push({
+        x: -straightHalf + Math.cos(angle) * endRadius,
+        y: Math.sin(angle) * endRadius,
+      });
+    }
+
+    return points;
+  }),
+};
+
 function getAxes(polygon) {
   return polygon.map((point, index) => {
     const next = polygon[(index + 1) % polygon.length];
@@ -114,6 +178,9 @@ function project(polygon, axis) {
   };
 }
 
+// The Separating Axis Theorem returns the minimum collision direction and
+// penetration depth.
+// Reference: https://dyn4j.org/2010/01/sat/
 function getCollision(polygonA, polygonB, centerA, centerB) {
   const axes = [...getAxes(polygonA), ...getAxes(polygonB)];
   let smallestOverlap = Infinity;
@@ -143,8 +210,44 @@ function getCollision(polygonA, polygonB, centerA, centerB) {
   }
 
   return {
-    axis:    collisionAxis,
-    overlap: smallestOverlap,
+    normal: collisionAxis,
+    depth:  smallestOverlap,
+  };
+}
+
+// Bridges live element geometry to detection; physics response stays in
+// Plaything.
+function createHitbox({
+  getShape,
+  getBounds,
+  getSize,
+  getRotation,
+}) {
+  function getCenter() {
+    const bounds = getBounds();
+    return {
+      x: bounds.left + bounds.width / 2,
+      y: bounds.top + bounds.height / 2,
+    };
+  }
+
+  function getPolygon() {
+    const center = getCenter();
+    const { width, height } = getSize();
+    return getShape().getPolygon(center, width, height, getRotation());
+  }
+
+  return {
+    collidesWith(other) {
+      return getCollision(
+        getPolygon(),
+        other.getPolygon(),
+        getCenter(),
+        other.getCenter(),
+      );
+    },
+    getCenter,
+    getPolygon,
   };
 }
 
@@ -215,6 +318,15 @@ class Plaything {
     this.updateBubbleVisibility();
     this.updateShape();
     this.scale = 1;
+    this.hitbox = createHitbox({
+      getShape:  () => COLLISION_SHAPES[SHAPES[this.shapeIndex]],
+      getBounds: () => this.element.getBoundingClientRect(),
+      getSize:   () => ({
+        width:  this.element.offsetWidth * this.scale,
+        height: this.element.offsetHeight * this.scale,
+      }),
+      getRotation: () => this.rotation,
+    });
     this.x = 0;
     this.y = 0;
     this.velocityX = 0;
@@ -444,45 +556,26 @@ class Plaything {
   resolveCollision(other) {
     this.render();
     other.render();
-    const current = this.element.getBoundingClientRect();
-    const currentCenter = {
-      x: current.left + current.width / 2,
-      y: current.top + current.height / 2,
-    };
-    const currentPolygon = this.getCollisionPolygon(currentCenter);
-
-    const target = other.element.getBoundingClientRect();
-    const targetCenter = {
-      x: target.left + target.width / 2,
-      y: target.top + target.height / 2,
-    };
-    const collision = getCollision(
-      currentPolygon,
-      other.getCollisionPolygon(targetCenter),
-      currentCenter,
-      targetCenter,
-    );
+    const collision = this.hitbox.collidesWith(other.hitbox);
     if (!collision) {
       return false;
     }
 
-    const { axis, overlap } = collision;
-    const normalX = axis.x;
-    const normalY = axis.y;
-    this.x += normalX * overlap / 2;
-    this.y += normalY * overlap / 2;
-    other.x -= normalX * overlap / 2;
-    other.y -= normalY * overlap / 2;
+    const { normal, depth } = collision;
+    this.x += normal.x * depth / 2;
+    this.y += normal.y * depth / 2;
+    other.x -= normal.x * depth / 2;
+    other.y -= normal.y * depth / 2;
 
     const relativeVelocity =
-      (this.velocityX - other.velocityX) * normalX +
-      (this.velocityY - other.velocityY) * normalY;
+      (this.velocityX - other.velocityX) * normal.x +
+      (this.velocityY - other.velocityY) * normal.y;
     if (relativeVelocity < 0) {
       const impulse = -relativeVelocity * BOUNCE;
-      this.velocityX += normalX * impulse;
-      this.velocityY += normalY * impulse;
-      other.velocityX -= normalX * impulse;
-      other.velocityY -= normalY * impulse;
+      this.velocityX += normal.x * impulse;
+      this.velocityY += normal.y * impulse;
+      other.velocityX -= normal.x * impulse;
+      other.velocityY -= normal.y * impulse;
       if (!other.swipeInterval) {
         other.startMomentum();
       }
@@ -492,63 +585,6 @@ class Plaything {
     other.render();
     other.bounceOffWalls();
     return true;
-  }
-
-  getCollisionPolygon(center) {
-    const shape = SHAPES[this.shapeIndex];
-    const halfWidth = this.element.offsetWidth * this.scale / 2;
-    const halfHeight = this.element.offsetHeight * this.scale / 2;
-    // Each shape branch assigns the complete polygon.
-    // eslint-disable-next-line init-declarations
-    let points;
-
-    if (shape === 'circle') {
-      const halfSize = Math.min(halfWidth, halfHeight);
-      points = Array.from({ length: 16 }, (_, index) => {
-        const angle = (Math.PI * 2 * index) / 16;
-        return { x: Math.cos(angle) * halfSize, y: Math.sin(angle) * halfSize };
-      });
-    } else if (shape === 'oval') {
-      points = Array.from({ length: 16 }, (_, index) => {
-        const angle = (Math.PI * 2 * index) / 16;
-        return {
-          x: Math.cos(angle) * halfWidth,
-          y: Math.sin(angle) * halfHeight,
-        };
-      });
-    } else if (shape === 'pill') {
-      const endRadius = halfHeight;
-      const straightHalf = halfWidth - endRadius;
-      points = [];
-      for (let index = 0; index < 8; index++) {
-        const angle = -Math.PI / 2 + (Math.PI * index) / 7;
-        points.push({
-          x: straightHalf + Math.cos(angle) * endRadius,
-          y: Math.sin(angle) * endRadius,
-        });
-      }
-      for (let index = 0; index < 8; index++) {
-        const angle = Math.PI / 2 + (Math.PI * index) / 7;
-        points.push({
-          x: -straightHalf + Math.cos(angle) * endRadius,
-          y: Math.sin(angle) * endRadius,
-        });
-      }
-    } else {
-      points = [
-        { x: -halfWidth, y: -halfHeight },
-        { x: halfWidth, y: -halfHeight },
-        { x: halfWidth, y: halfHeight },
-        { x: -halfWidth, y: halfHeight },
-      ];
-    }
-
-    return points.map((point) => ({
-      x: center.x + point.x * Math.cos(this.rotation) -
-        point.y * Math.sin(this.rotation),
-      y: center.y + point.x * Math.sin(this.rotation) +
-        point.y * Math.cos(this.rotation),
-    }));
   }
 }
 
