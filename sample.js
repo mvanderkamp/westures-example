@@ -8,7 +8,7 @@ const objects = document.querySelectorAll('.object');
 const playthings = [];
 const announcedGestures = new Set();
 
-const SIXTY_FPS = 1000 / 60;
+const FRAME_DURATION = 1000 / 60;
 const FRICTION = 0.95;
 const BOUNCE = 0.85;
 const SWIPE_MULTIPLIER = 7;
@@ -86,8 +86,8 @@ const COLORS = [
   '#d2c0a8',
 ];
 
-function reduce(value) {
-  value *= FRICTION;
+function reduce(value, frameScale = 1) {
+  value *= Math.pow(FRICTION, frameScale);
   return Math.abs(value) < MIN_VELOCITY ? 0 : value;
 }
 
@@ -159,6 +159,46 @@ const COLLISION_SHAPES = {
     return points;
   }),
 };
+
+function createAnimationScheduler(resolveCollisions) {
+  const active = new Set();
+  let frameId = null;
+  let previousTimestamp = null;
+  let frameInProgress = false;
+
+  function frame(timestamp) {
+    frameId = null;
+    frameInProgress = true;
+    const frameScale = previousTimestamp === null
+      ? 1
+      : Math.min((timestamp - previousTimestamp) / FRAME_DURATION, 3);
+    previousTimestamp = timestamp;
+
+    active.forEach((plaything) => plaything.step(frameScale));
+    resolveCollisions();
+    active.forEach((plaything) => plaything.render());
+    frameInProgress = false;
+
+    if (active.size > 0) {
+      frameId = window.requestAnimationFrame(frame);
+    } else {
+      previousTimestamp = null;
+    }
+  }
+
+  function add(plaything) {
+    active.add(plaything);
+    if (frameId === null && !frameInProgress) {
+      frameId = window.requestAnimationFrame(frame);
+    }
+  }
+
+  function remove(plaything) {
+    active.delete(plaything);
+  }
+
+  return { add, remove };
+}
 
 function getAxes(polygon) {
   return polygon.map((point, index) => {
@@ -272,6 +312,8 @@ function resolveAllCollisions() {
   }
 }
 
+const animationScheduler = createAnimationScheduler(resolveAllCollisions);
+
 class Plaything {
   constructor(element) {
     this.element = element;
@@ -320,15 +362,13 @@ class Plaything {
     this.velocityX = 0;
     this.velocityY = 0;
     this.colorIndex = 0;
-    this.swipeInterval = null;
+    this.momentum = false;
     this.activeTimer = null;
     this.animate = false;
-    this.updateFn = this.update.bind(this);
-    this.swipeFn = this.swipeAnimation.bind(this);
 
     this.addTracking();
     this.addGestures();
-    this.update();
+    this.render();
   }
 
   addTracking() {
@@ -342,10 +382,8 @@ class Plaything {
           announcedGestures.clear();
           window.clearTimeout(this.activeTimer);
           this.element.classList.add('is-active');
-          this.animate = true;
-          window.requestAnimationFrame(this.updateFn);
-          clearInterval(this.swipeInterval);
-          this.swipeInterval = null;
+          this.momentum = false;
+          this.setAnimating(true);
         } else if (
           (data.phase === 'end' || data.phase === 'cancel') &&
           this.activePointerCount === 0
@@ -354,7 +392,7 @@ class Plaything {
           this.activeTimer = window.setTimeout(() => {
             this.element.classList.remove('is-active');
           }, SHADOW_HIDE_DELAY);
-          this.animate = false;
+          this.setAnimating(this.momentum);
         }
       },
       { phases: ['start', 'end', 'cancel'] },
@@ -461,10 +499,27 @@ class Plaything {
     }
   }
 
-  update() {
-    this.render();
-    if (this.animate) {
-      window.requestAnimationFrame(this.updateFn);
+  setAnimating(animate) {
+    this.animate = animate;
+    if (animate) {
+      animationScheduler.add(this);
+    } else {
+      animationScheduler.remove(this);
+    }
+  }
+
+  step(frameScale) {
+    if (!this.momentum) {
+      return;
+    }
+
+    this.x += this.velocityX * frameScale;
+    this.y += this.velocityY * frameScale;
+    this.velocityX = reduce(this.velocityX, frameScale);
+    this.velocityY = reduce(this.velocityY, frameScale);
+    if (this.velocityX === 0 && this.velocityY === 0) {
+      this.momentum = false;
+      this.setAnimating(false);
     }
   }
 
@@ -503,27 +558,9 @@ class Plaything {
       `${objectBounds.top - arenaBounds.top - 10}px`;
   }
 
-  swipeAnimation() {
-    this.x += this.velocityX;
-    this.y += this.velocityY;
-    this.velocityX = reduce(this.velocityX);
-    this.velocityY = reduce(this.velocityY);
-    this.bounceOffWalls();
-    resolveAllCollisions();
-    this.bounceOffWalls();
-    if (this.velocityX === 0 && this.velocityY === 0) {
-      clearInterval(this.swipeInterval);
-      this.swipeInterval = null;
-      this.animate = false;
-    }
-    window.requestAnimationFrame(this.updateFn);
-  }
-
   startMomentum() {
-    this.animate = true;
-    clearInterval(this.swipeInterval);
-    this.swipeInterval = setInterval(this.swipeFn, SIXTY_FPS);
-    window.requestAnimationFrame(this.updateFn);
+    this.momentum = true;
+    this.setAnimating(true);
   }
 
   bounceOffWalls() {
@@ -571,7 +608,7 @@ class Plaything {
       this.velocityY += normal.y * impulse;
       other.velocityX -= normal.x * impulse;
       other.velocityY -= normal.y * impulse;
-      if (!other.swipeInterval) {
+      if (!other.momentum) {
         other.startMomentum();
       }
     }
