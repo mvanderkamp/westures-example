@@ -172,11 +172,15 @@ function createAnimationScheduler(resolveCollisions) {
     const frameScale = previousTimestamp === null
       ? 1
       : Math.min((timestamp - previousTimestamp) / FRAME_DURATION, 3);
+    const stepCount = Math.max(1, Math.ceil(frameScale));
+    const stepScale = frameScale / stepCount;
     previousTimestamp = timestamp;
 
-    active.forEach((plaything) => plaything.step(frameScale));
-    resolveCollisions();
-    active.forEach((plaything) => plaything.stopIfIdle());
+    for (let step = 0; step < stepCount; step++) {
+      active.forEach((plaything) => plaything.step(stepScale));
+      resolveCollisions();
+      active.forEach((plaything) => plaything.stopIfIdle());
+    }
     active.forEach((plaything) => plaything.render());
     frameInProgress = false;
 
@@ -522,7 +526,7 @@ class Plaything {
   stopIfIdle() {
     if (this.momentum && this.velocityX === 0 && this.velocityY === 0) {
       this.momentum = false;
-      this.setAnimating(false);
+      this.setAnimating(this.activePointerCount > 0);
     }
   }
 
@@ -611,8 +615,12 @@ class Plaything {
       this.velocityY += normal.y * impulse;
       other.velocityX -= normal.x * impulse;
       other.velocityY -= normal.y * impulse;
-      this.startMomentum();
-      other.startMomentum();
+      if (this.activePointerCount === 0) {
+        this.startMomentum();
+      }
+      if (other.activePointerCount === 0) {
+        other.startMomentum();
+      }
     }
 
     this.render();
