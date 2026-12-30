@@ -22,11 +22,11 @@
   "scripts": {
     "build": "parcel build",
     "build:debug": "parcel build --no-optimize",
-    "lint": "eslint sample.js",
-    "fix": "eslint sample.js --fix",
+    "lint": "eslint sample.js src",
+    "fix": "eslint sample.js src --fix",
     "parcel": "npm run build",
     "release": "npm run lint && npm run parcel && npm run tags",
-    "tags": "ctags -R sample.js"
+    "tags": "ctags -R sample.js src"
   },
   "dependencies": {
     "westures": "^1.1.2"
