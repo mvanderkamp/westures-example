@@ -27,6 +27,7 @@ Open `index.html` in a browser. The objects work with touch and pointer input.
 
 ## Project structure
 
-- `sample.js` - Gesture setup and object behavior
+- `sample.js` - Parcel entry point
+- `src/` - Gesture setup, object behavior, animation, and collision modules
 - `index.html` - Demo page and styling
 - `dist/` - build output for testing and deployment
