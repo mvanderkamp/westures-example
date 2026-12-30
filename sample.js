@@ -178,8 +178,11 @@ function createAnimationScheduler(resolveCollisions) {
 
     for (let step = 0; step < stepCount; step++) {
       active.forEach((plaything) => plaything.step(stepScale));
-      resolveCollisions();
+      if ([...active].some((plaything) => plaything.needsPhysics())) {
+        resolveCollisions();
+      }
       active.forEach((plaything) => plaything.stopIfIdle());
+      active.forEach((plaything) => plaything.clearGeometryChanged());
     }
     active.forEach((plaything) => plaything.render());
     frameInProgress = false;
@@ -368,6 +371,7 @@ class Plaything {
     this.velocityY = 0;
     this.colorIndex = 0;
     this.momentum = false;
+    this.geometryChanged = false;
     this.activeTimer = null;
     this.animate = false;
 
@@ -411,6 +415,7 @@ class Plaything {
         announce('PAN');
         this.x += data.translation.x;
         this.y += data.translation.y;
+        this.markGeometryChanged();
       },
       { disableKeys: ['ctrlKey'] },
     ));
@@ -420,6 +425,7 @@ class Plaything {
       (data) => {
         announce('PINCH');
         this.setScale(this.scale * data.scale);
+        this.markGeometryChanged();
       },
       { disableKeys: ['ctrlKey'] },
     ));
@@ -429,6 +435,7 @@ class Plaything {
       (data) => {
         announce('ROTATE');
         this.rotation += data.rotation;
+        this.markGeometryChanged();
       },
     ));
 
@@ -448,6 +455,7 @@ class Plaything {
       (data) => {
         announce('SWIVEL');
         this.rotation += data.rotation;
+        this.markGeometryChanged();
       },
       {
         enableKeys: ['ctrlKey'],
@@ -460,6 +468,7 @@ class Plaything {
       (data) => {
         announce('PULL');
         this.setScale(this.scale * data.scale);
+        this.markGeometryChanged();
       },
       {
         enableKeys: ['ctrlKey'],
@@ -483,6 +492,7 @@ class Plaything {
       () => {
         this.shapeIndex = (this.shapeIndex + 1) % SHAPES.length;
         this.updateShape();
+        this.markGeometryChanged();
         announce('PRESS');
       },
     ));
@@ -512,6 +522,18 @@ class Plaything {
     }
   }
 
+  markGeometryChanged() {
+    this.geometryChanged = true;
+  }
+
+  needsPhysics() {
+    return this.momentum || this.geometryChanged;
+  }
+
+  clearGeometryChanged() {
+    this.geometryChanged = false;
+  }
+
   step(frameScale) {
     if (!this.momentum) {
       return;
@@ -519,6 +541,7 @@ class Plaything {
 
     this.x += this.velocityX * frameScale;
     this.y += this.velocityY * frameScale;
+    this.markGeometryChanged();
     this.velocityX = reduce(this.velocityX, frameScale);
     this.velocityY = reduce(this.velocityY, frameScale);
   }
@@ -578,17 +601,21 @@ class Plaything {
     if (objectBounds.left < arenaBounds.left) {
       this.x += arenaBounds.left - objectBounds.left;
       this.velocityX = Math.abs(this.velocityX) * BOUNCE;
+      this.markGeometryChanged();
     } else if (objectBounds.right > arenaBounds.right) {
       this.x -= objectBounds.right - arenaBounds.right;
       this.velocityX = -Math.abs(this.velocityX) * BOUNCE;
+      this.markGeometryChanged();
     }
 
     if (objectBounds.top < arenaBounds.top) {
       this.y += arenaBounds.top - objectBounds.top;
       this.velocityY = Math.abs(this.velocityY) * BOUNCE;
+      this.markGeometryChanged();
     } else if (objectBounds.bottom > arenaBounds.bottom) {
       this.y -= objectBounds.bottom - arenaBounds.bottom;
       this.velocityY = -Math.abs(this.velocityY) * BOUNCE;
+      this.markGeometryChanged();
     }
   }
 
@@ -605,6 +632,8 @@ class Plaything {
     this.y += normal.y * depth / 2;
     other.x -= normal.x * depth / 2;
     other.y -= normal.y * depth / 2;
+    this.markGeometryChanged();
+    other.markGeometryChanged();
 
     const relativeVelocity =
       (this.velocityX - other.velocityX) * normal.x +
