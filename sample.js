@@ -176,6 +176,7 @@ function createAnimationScheduler(resolveCollisions) {
 
     active.forEach((plaything) => plaything.step(frameScale));
     resolveCollisions();
+    active.forEach((plaything) => plaything.stopIfIdle());
     active.forEach((plaything) => plaything.render());
     frameInProgress = false;
 
@@ -406,7 +407,6 @@ class Plaything {
         announce('PAN');
         this.x += data.translation.x;
         this.y += data.translation.y;
-        resolveAllCollisions();
       },
       { disableKeys: ['ctrlKey'] },
     ));
@@ -517,7 +517,10 @@ class Plaything {
     this.y += this.velocityY * frameScale;
     this.velocityX = reduce(this.velocityX, frameScale);
     this.velocityY = reduce(this.velocityY, frameScale);
-    if (this.velocityX === 0 && this.velocityY === 0) {
+  }
+
+  stopIfIdle() {
+    if (this.momentum && this.velocityX === 0 && this.velocityY === 0) {
       this.momentum = false;
       this.setAnimating(false);
     }
@@ -608,9 +611,8 @@ class Plaything {
       this.velocityY += normal.y * impulse;
       other.velocityX -= normal.x * impulse;
       other.velocityY -= normal.y * impulse;
-      if (!other.momentum) {
-        other.startMomentum();
-      }
+      this.startMomentum();
+      other.startMomentum();
     }
 
     this.render();
