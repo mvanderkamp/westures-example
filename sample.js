@@ -293,7 +293,7 @@ class Plaything {
     this.alwaysShowBubble =
       window.matchMedia('(max-width: 600px)').matches;
     this.pointerInside = false;
-    this.activePointers = new Set();
+    this.activePointerCount = 0;
     this.bubbleTimer = null;
     this.element.addEventListener('pointerenter', () => {
       this.pointerInside = true;
@@ -301,18 +301,6 @@ class Plaything {
     });
     this.element.addEventListener('pointerleave', () => {
       this.pointerInside = false;
-      this.updateBubbleVisibility();
-    });
-    this.element.addEventListener('pointerdown', (event) => {
-      this.activePointers.add(event.pointerId);
-      this.updateBubbleVisibility();
-    });
-    this.element.addEventListener('pointerup', (event) => {
-      this.activePointers.delete(event.pointerId);
-      this.updateBubbleVisibility();
-    });
-    this.element.addEventListener('pointercancel', (event) => {
-      this.activePointers.delete(event.pointerId);
       this.updateBubbleVisibility();
     });
     this.updateBubbleVisibility();
@@ -347,6 +335,8 @@ class Plaything {
     region.addGesture(new westures.Track(
       this.element,
       (data) => {
+        this.activePointerCount = data.active.length;
+        this.updateBubbleVisibility();
         if (data.phase === 'start') {
           announcedGestures.clear();
           window.clearTimeout(this.activeTimer);
@@ -354,7 +344,10 @@ class Plaything {
           this.animate = true;
           window.requestAnimationFrame(this.updateFn);
           clearInterval(this.swipeInterval);
-        } else if (data.phase === 'end' && data.active.length === 0) {
+        } else if (
+          (data.phase === 'end' || data.phase === 'cancel') &&
+          data.active.length === 0
+        ) {
           window.clearTimeout(this.activeTimer);
           this.activeTimer = window.setTimeout(() => {
             this.element.classList.remove('is-active');
@@ -362,7 +355,7 @@ class Plaything {
           this.animate = false;
         }
       },
-      { phases: ['start', 'end'] },
+      { phases: ['start', 'end', 'cancel'] },
     ));
   }
 
@@ -487,12 +480,12 @@ class Plaything {
     this.bubble.classList.remove('is-visible');
 
     const shouldShow = this.alwaysShowBubble || this.pointerInside;
-    if (!shouldShow || this.activePointers.size > 0) {
+    if (!shouldShow || this.activePointerCount > 0) {
       return;
     }
 
     this.bubbleTimer = window.setTimeout(() => {
-      if (shouldShow && this.activePointers.size === 0) {
+      if (shouldShow && this.activePointerCount === 0) {
         this.bubble.classList.add('is-visible');
         this.updateBubble();
       }
