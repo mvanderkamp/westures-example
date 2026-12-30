@@ -335,7 +335,8 @@ class Plaything {
     region.addGesture(new westures.Track(
       this.element,
       (data) => {
-        this.activePointerCount = data.active.length;
+        this.activePointerCount =
+          data.phase === 'cancel' ? 0 : data.active.length;
         this.updateBubbleVisibility();
         if (data.phase === 'start') {
           announcedGestures.clear();
@@ -344,9 +345,10 @@ class Plaything {
           this.animate = true;
           window.requestAnimationFrame(this.updateFn);
           clearInterval(this.swipeInterval);
+          this.swipeInterval = null;
         } else if (
           (data.phase === 'end' || data.phase === 'cancel') &&
-          data.active.length === 0
+          this.activePointerCount === 0
         ) {
           window.clearTimeout(this.activeTimer);
           this.activeTimer = window.setTimeout(() => {
