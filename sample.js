@@ -23,33 +23,33 @@ const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
 const POINTER_CLASSES = ['square-pointer-left', 'square-pointer-right'];
 const TAP_VARIANTS = {
   single: {
-    label:       'TAP',
+    label: 'TAP',
     instruction: 'Tap to change color',
-    options:     {},
+    options: {},
   },
   double: {
-    label:       'DOUBLE TAP',
+    label: 'DOUBLE TAP',
     instruction: 'Double tap to change color',
-    options:     { numTaps: 2 },
+    options: { numTaps: 2 },
   },
   quickFive: {
-    label:       'FIVE QUICK TAPS',
+    label: 'FIVE QUICK TAPS',
     instruction: 'Tap five times quickly to change color',
-    options:     { maxDelay: 1000, maxRetain: 1000, numTaps: 5 },
+    options: { maxDelay: 1000, maxRetain: 1000, numTaps: 5 },
   },
   slow: {
-    label:       'SLOW TAP',
+    label: 'SLOW TAP',
     instruction: 'Tap slowly to change color',
-    options:     { minDelay: 300, maxDelay: 1000 },
+    options: { minDelay: 300, maxDelay: 1000 },
   },
   twoSlow: {
-    label:       'TWO SLOW TAPS',
+    label: 'TWO SLOW TAPS',
     instruction: 'Tap twice slowly to change color',
-    options:     {
-      minDelay:  300,
-      maxDelay:  1000,
+    options: {
+      minDelay: 300,
+      maxDelay: 1000,
       maxRetain: 2000,
-      numTaps:   2,
+      numTaps: 2,
     },
   },
 };
@@ -211,7 +211,7 @@ function getCollision(polygonA, polygonB, centerA, centerB) {
 
   return {
     normal: collisionAxis,
-    depth:  smallestOverlap,
+    depth: smallestOverlap,
   };
 }
 
@@ -307,10 +307,10 @@ class Plaything {
     this.updateShape();
     this.scale = 1;
     this.hitbox = createHitbox({
-      getShape:  () => COLLISION_SHAPES[SHAPES[this.shapeIndex]],
+      getShape: () => COLLISION_SHAPES[SHAPES[this.shapeIndex]],
       getBounds: () => this.element.getBoundingClientRect(),
-      getSize:   () => ({
-        width:  this.element.offsetWidth * this.scale,
+      getSize: () => ({
+        width: this.element.offsetWidth * this.scale,
         height: this.element.offsetHeight * this.scale,
       }),
       getRotation: () => this.rotation,
@@ -406,7 +406,7 @@ class Plaything {
         this.rotation += data.rotation;
       },
       {
-        enableKeys:  ['ctrlKey'],
+        enableKeys: ['ctrlKey'],
         pivotCenter: this.element,
       },
     ));
@@ -418,7 +418,7 @@ class Plaything {
         this.setScale(this.scale * data.scale);
       },
       {
-        enableKeys:  ['ctrlKey'],
+        enableKeys: ['ctrlKey'],
         pivotCenter: this.element,
       },
     ));

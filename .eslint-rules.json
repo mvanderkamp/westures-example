@@ -89,8 +89,7 @@
           {
             "beforeColon": false,
             "afterColon": true,
-            "mode": "minimum",
-            "align": "value"
+            "mode": "strict"
           }
         ],
         "keyword-spacing": [
