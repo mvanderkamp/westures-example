@@ -8,7 +8,7 @@ const objects = document.querySelectorAll('.object');
 const playthings = [];
 const announcedGestures = new Set();
 
-const SIXTY_FPS = 1000 / 60;
+const FRAME_DURATION = 1000 / 60;
 const FRICTION = 0.95;
 const BOUNCE = 0.85;
 const SWIPE_MULTIPLIER = 7;
@@ -86,8 +86,8 @@ const COLORS = [
   '#d2c0a8',
 ];
 
-function reduce(value) {
-  value *= FRICTION;
+function reduce(value, frameScale = 1) {
+  value *= Math.pow(FRICTION, frameScale);
   return Math.abs(value) < MIN_VELOCITY ? 0 : value;
 }
 
@@ -159,6 +159,54 @@ const COLLISION_SHAPES = {
     return points;
   }),
 };
+
+function createAnimationScheduler(resolveCollisions) {
+  const active = new Set();
+  let frameId = null;
+  let previousTimestamp = null;
+  let frameInProgress = false;
+
+  function frame(timestamp) {
+    frameId = null;
+    frameInProgress = true;
+    const frameScale = previousTimestamp === null
+      ? 1
+      : Math.min((timestamp - previousTimestamp) / FRAME_DURATION, 3);
+    const stepCount = Math.max(1, Math.ceil(frameScale));
+    const stepScale = frameScale / stepCount;
+    previousTimestamp = timestamp;
+
+    for (let step = 0; step < stepCount; step++) {
+      active.forEach((plaything) => plaything.step(stepScale));
+      if ([...active].some((plaything) => plaything.needsPhysics())) {
+        resolveCollisions();
+      }
+      active.forEach((plaything) => plaything.stopIfIdle());
+      active.forEach((plaything) => plaything.clearGeometryChanged());
+    }
+    active.forEach((plaything) => plaything.render());
+    frameInProgress = false;
+
+    if (active.size > 0) {
+      frameId = window.requestAnimationFrame(frame);
+    } else {
+      previousTimestamp = null;
+    }
+  }
+
+  function add(plaything) {
+    active.add(plaything);
+    if (frameId === null && !frameInProgress) {
+      frameId = window.requestAnimationFrame(frame);
+    }
+  }
+
+  function remove(plaything) {
+    active.delete(plaything);
+  }
+
+  return { add, remove };
+}
 
 function getAxes(polygon) {
   return polygon.map((point, index) => {
@@ -272,6 +320,8 @@ function resolveAllCollisions() {
   }
 }
 
+const animationScheduler = createAnimationScheduler(resolveAllCollisions);
+
 class Plaything {
   constructor(element) {
     this.element = element;
@@ -320,15 +370,14 @@ class Plaything {
     this.velocityX = 0;
     this.velocityY = 0;
     this.colorIndex = 0;
-    this.swipeInterval = null;
+    this.momentum = false;
+    this.geometryChanged = false;
     this.activeTimer = null;
     this.animate = false;
-    this.updateFn = this.update.bind(this);
-    this.swipeFn = this.swipeAnimation.bind(this);
 
     this.addTracking();
     this.addGestures();
-    this.update();
+    this.render();
   }
 
   addTracking() {
@@ -342,10 +391,8 @@ class Plaything {
           announcedGestures.clear();
           window.clearTimeout(this.activeTimer);
           this.element.classList.add('is-active');
-          this.animate = true;
-          window.requestAnimationFrame(this.updateFn);
-          clearInterval(this.swipeInterval);
-          this.swipeInterval = null;
+          this.momentum = false;
+          this.setAnimating(true);
         } else if (
           (data.phase === 'end' || data.phase === 'cancel') &&
           this.activePointerCount === 0
@@ -354,7 +401,7 @@ class Plaything {
           this.activeTimer = window.setTimeout(() => {
             this.element.classList.remove('is-active');
           }, SHADOW_HIDE_DELAY);
-          this.animate = false;
+          this.setAnimating(this.momentum || this.geometryChanged);
         }
       },
       { phases: ['start', 'end', 'cancel'] },
@@ -368,7 +415,7 @@ class Plaything {
         announce('PAN');
         this.x += data.translation.x;
         this.y += data.translation.y;
-        resolveAllCollisions();
+        this.markGeometryChanged();
       },
       { disableKeys: ['ctrlKey'] },
     ));
@@ -378,6 +425,7 @@ class Plaything {
       (data) => {
         announce('PINCH');
         this.setScale(this.scale * data.scale);
+        this.markGeometryChanged();
       },
       { disableKeys: ['ctrlKey'] },
     ));
@@ -387,6 +435,7 @@ class Plaything {
       (data) => {
         announce('ROTATE');
         this.rotation += data.rotation;
+        this.markGeometryChanged();
       },
     ));
 
@@ -406,6 +455,7 @@ class Plaything {
       (data) => {
         announce('SWIVEL');
         this.rotation += data.rotation;
+        this.markGeometryChanged();
       },
       {
         enableKeys: ['ctrlKey'],
@@ -418,6 +468,7 @@ class Plaything {
       (data) => {
         announce('PULL');
         this.setScale(this.scale * data.scale);
+        this.markGeometryChanged();
       },
       {
         enableKeys: ['ctrlKey'],
@@ -441,6 +492,7 @@ class Plaything {
       () => {
         this.shapeIndex = (this.shapeIndex + 1) % SHAPES.length;
         this.updateShape();
+        this.markGeometryChanged();
         announce('PRESS');
       },
     ));
@@ -461,10 +513,49 @@ class Plaything {
     }
   }
 
-  update() {
-    this.render();
-    if (this.animate) {
-      window.requestAnimationFrame(this.updateFn);
+  setAnimating(animate) {
+    this.animate = animate;
+    if (animate) {
+      animationScheduler.add(this);
+    } else {
+      animationScheduler.remove(this);
+    }
+  }
+
+  markGeometryChanged() {
+    this.geometryChanged = true;
+  }
+
+  needsPhysics() {
+    return this.momentum || this.geometryChanged;
+  }
+
+  clearGeometryChanged() {
+    this.geometryChanged = false;
+  }
+
+  step(frameScale) {
+    if (!this.momentum) {
+      return;
+    }
+
+    this.x += this.velocityX * frameScale;
+    this.y += this.velocityY * frameScale;
+    this.markGeometryChanged();
+    this.velocityX = reduce(this.velocityX, frameScale);
+    this.velocityY = reduce(this.velocityY, frameScale);
+  }
+
+  stopIfIdle() {
+    if (this.momentum && this.velocityX === 0 && this.velocityY === 0) {
+      this.momentum = false;
+    }
+    if (
+      !this.momentum &&
+      this.activePointerCount === 0 &&
+      !this.geometryChanged
+    ) {
+      this.setAnimating(false);
     }
   }
 
@@ -503,27 +594,9 @@ class Plaything {
       `${objectBounds.top - arenaBounds.top - 10}px`;
   }
 
-  swipeAnimation() {
-    this.x += this.velocityX;
-    this.y += this.velocityY;
-    this.velocityX = reduce(this.velocityX);
-    this.velocityY = reduce(this.velocityY);
-    this.bounceOffWalls();
-    resolveAllCollisions();
-    this.bounceOffWalls();
-    if (this.velocityX === 0 && this.velocityY === 0) {
-      clearInterval(this.swipeInterval);
-      this.swipeInterval = null;
-      this.animate = false;
-    }
-    window.requestAnimationFrame(this.updateFn);
-  }
-
   startMomentum() {
-    this.animate = true;
-    clearInterval(this.swipeInterval);
-    this.swipeInterval = setInterval(this.swipeFn, SIXTY_FPS);
-    window.requestAnimationFrame(this.updateFn);
+    this.momentum = true;
+    this.setAnimating(true);
   }
 
   bounceOffWalls() {
@@ -534,17 +607,21 @@ class Plaything {
     if (objectBounds.left < arenaBounds.left) {
       this.x += arenaBounds.left - objectBounds.left;
       this.velocityX = Math.abs(this.velocityX) * BOUNCE;
+      this.markGeometryChanged();
     } else if (objectBounds.right > arenaBounds.right) {
       this.x -= objectBounds.right - arenaBounds.right;
       this.velocityX = -Math.abs(this.velocityX) * BOUNCE;
+      this.markGeometryChanged();
     }
 
     if (objectBounds.top < arenaBounds.top) {
       this.y += arenaBounds.top - objectBounds.top;
       this.velocityY = Math.abs(this.velocityY) * BOUNCE;
+      this.markGeometryChanged();
     } else if (objectBounds.bottom > arenaBounds.bottom) {
       this.y -= objectBounds.bottom - arenaBounds.bottom;
       this.velocityY = -Math.abs(this.velocityY) * BOUNCE;
+      this.markGeometryChanged();
     }
   }
 
@@ -561,6 +638,8 @@ class Plaything {
     this.y += normal.y * depth / 2;
     other.x -= normal.x * depth / 2;
     other.y -= normal.y * depth / 2;
+    this.markGeometryChanged();
+    other.markGeometryChanged();
 
     const relativeVelocity =
       (this.velocityX - other.velocityX) * normal.x +
@@ -571,7 +650,10 @@ class Plaything {
       this.velocityY += normal.y * impulse;
       other.velocityX -= normal.x * impulse;
       other.velocityY -= normal.y * impulse;
-      if (!other.swipeInterval) {
+      if (this.activePointerCount === 0) {
+        this.startMomentum();
+      }
+      if (other.activePointerCount === 0) {
         other.startMomentum();
       }
     }
