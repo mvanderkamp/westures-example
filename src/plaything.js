@@ -80,8 +80,7 @@ class Plaything {
     this.region.addGesture(new westures.Track(
       this.element,
       (data) => {
-        this.activePointerCount =
-          data.phase === 'cancel' ? 0 : data.active.length;
+        this.activePointerCount = data.active.length;
         this.updateBubbleVisibility();
         if (data.phase === 'start') {
           this.clearAnnouncements();
