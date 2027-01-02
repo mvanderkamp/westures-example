@@ -12,6 +12,7 @@ const {
   MIN_SCALE,
   FRICTION,
   MIN_VELOCITY,
+  PRESS_DELAY,
   SHADOW_HIDE_DELAY,
   SHAPE_CLASSES,
   SHAPES,
@@ -194,6 +195,7 @@ class Plaything {
         this.markGeometryChanged();
         this.announce('PRESS');
       },
+      { delay: PRESS_DELAY },
     ));
   }
 

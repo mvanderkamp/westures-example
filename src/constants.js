@@ -9,6 +9,7 @@ const MIN_VELOCITY = 0.1;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 1.8;
 const GUIDE_DELAY = 500;
+const PRESS_DELAY = 1500;
 const SHADOW_HIDE_DELAY = 500;
 const SHAPES = ['circle', 'square', 'oval', 'pill'];
 const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
@@ -31,13 +32,13 @@ const TAP_VARIANTS = {
   slow: {
     label: 'SLOW TAP',
     instruction: 'Tap slowly to change color',
-    options: { minDelay: 300, maxDelay: 1000 },
+    options: { minDelay: 250, maxDelay: 1000 },
   },
   twoSlow: {
     label: 'TWO SLOW TAPS',
     instruction: 'Tap twice slowly to change color',
     options: {
-      minDelay: 300,
+      minDelay: 250,
       maxDelay: 1000,
       maxRetain: 2000,
       numTaps: 2,
@@ -87,6 +88,7 @@ module.exports = {
   MAX_VELOCITY,
   MIN_SCALE,
   MIN_VELOCITY,
+  PRESS_DELAY,
   SHADOW_HIDE_DELAY,
   SHAPE_CLASSES,
   SHAPES,
