@@ -45,11 +45,6 @@ class Plaything {
     this.shade.className = 'shade';
     this.element.appendChild(this.shade);
     this.element.setAttribute('aria-label', this.tapVariant.label);
-    this.element.addEventListener('contextmenu', (event) => {
-      // Touch long-press context menus would cancel the Press gesture.
-      event.preventDefault();
-      event.stopPropagation();
-    });
     this.bubble = document.createElement('output');
     this.bubble.className = 'tap-bubble';
     this.bubble.innerText = this.tapVariant.instruction;
