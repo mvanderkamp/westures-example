@@ -6,7 +6,7 @@ const createHitbox = require('./hitbox');
 const {
   BOUNCE,
   COLORS,
-  HOVER_DELAY,
+  GUIDE_DELAY,
   MAX_SCALE,
   MAX_VELOCITY,
   MIN_SCALE,
@@ -51,19 +51,8 @@ class Plaything {
     this.bubble.className = 'tap-bubble';
     this.bubble.innerText = this.tapVariant.instruction;
     arena.appendChild(this.bubble);
-    this.alwaysShowBubble =
-      window.matchMedia('(max-width: 600px)').matches;
-    this.pointerInside = false;
     this.activePointerCount = 0;
     this.bubbleTimer = null;
-    this.element.addEventListener('pointerenter', () => {
-      this.pointerInside = true;
-      this.updateBubbleVisibility();
-    });
-    this.element.addEventListener('pointerleave', () => {
-      this.pointerInside = false;
-      this.updateBubbleVisibility();
-    });
     this.updateBubbleVisibility();
     this.updateShape();
     this.scale = 1;
@@ -100,6 +89,7 @@ class Plaything {
         if (data.phase === 'start') {
           this.clearAnnouncements();
           window.clearTimeout(this.activeTimer);
+          this.element.classList.remove('is-fading');
           this.element.classList.add('is-active');
           this.momentum = false;
           this.setAnimating(true);
@@ -109,6 +99,7 @@ class Plaything {
         ) {
           window.clearTimeout(this.activeTimer);
           this.activeTimer = window.setTimeout(() => {
+            this.element.classList.add('is-fading');
             this.element.classList.remove('is-active');
           }, SHADOW_HIDE_DELAY);
           this.setAnimating(this.momentum || this.geometryChanged);
@@ -283,26 +274,27 @@ class Plaything {
     window.clearTimeout(this.bubbleTimer);
     this.bubble.classList.remove('is-visible');
 
-    const shouldShow = this.alwaysShowBubble || this.pointerInside;
-    if (!shouldShow || this.activePointerCount > 0) {
+    if (this.activePointerCount > 0) {
       return;
     }
 
     this.bubbleTimer = window.setTimeout(() => {
-      if (shouldShow && this.activePointerCount === 0) {
+      if (this.activePointerCount === 0) {
         this.bubble.classList.add('is-visible');
         this.updateBubble();
       }
-    }, HOVER_DELAY);
+    }, GUIDE_DELAY);
   }
 
   updateBubble() {
     const arenaBounds = this.arena.getBoundingClientRect();
-    const objectBounds = this.element.getBoundingClientRect();
+    const polygon = this.hitbox.getPolygon();
+    const center = this.hitbox.getCenter();
+    const top = Math.min(...polygon.map((point) => point.y));
     this.bubble.style.left =
-      `${objectBounds.left + objectBounds.width / 2 - arenaBounds.left}px`;
+      `${center.x - arenaBounds.left}px`;
     this.bubble.style.top =
-      `${objectBounds.top - arenaBounds.top - 10}px`;
+      `${top - arenaBounds.top - 10}px`;
   }
 
   startMomentum() {

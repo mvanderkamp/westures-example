@@ -8,7 +8,7 @@ const MAX_VELOCITY = 7;
 const MIN_VELOCITY = 0.1;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 1.8;
-const HOVER_DELAY = 1500;
+const GUIDE_DELAY = 500;
 const SHADOW_HIDE_DELAY = 500;
 const SHAPES = ['circle', 'square', 'oval', 'pill'];
 const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
@@ -83,7 +83,7 @@ module.exports = {
   COLORS,
   FRAME_DURATION,
   FRICTION,
-  HOVER_DELAY,
+  GUIDE_DELAY,
   MAX_SCALE,
   MAX_VELOCITY,
   MIN_SCALE,
