@@ -29,7 +29,7 @@
     "tags": "ctags -R sample.js src"
   },
   "dependencies": {
-    "westures": "^1.1.2"
+    "westures": "^1.1.3"
   },
   "devDependencies": {
     "eslint": "^10.17.0",
