@@ -12,7 +12,6 @@ const GUIDE_DELAY = 500;
 const SHADOW_HIDE_DELAY = 500;
 const SHAPES = ['circle', 'square', 'oval', 'pill'];
 const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
-const POINTER_CLASSES = ['square-pointer-left', 'square-pointer-right'];
 const TAP_VARIANTS = {
   single: {
     label: 'TAP',
@@ -88,7 +87,6 @@ module.exports = {
   MAX_VELOCITY,
   MIN_SCALE,
   MIN_VELOCITY,
-  POINTER_CLASSES,
   SHADOW_HIDE_DELAY,
   SHAPE_CLASSES,
   SHAPES,

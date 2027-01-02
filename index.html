@@ -174,15 +174,6 @@
     }
 
     .object.is-square::before {
-      display: none;
-    }
-
-    .object.is-square::after {
-      display: none;
-    }
-
-    .object.is-square.square-pointer-left::before,
-    .object.is-square.square-pointer-right::before {
       position: absolute;
       display: block;
       top: 42%;
@@ -194,8 +185,7 @@
       transform: rotate(45deg);
     }
 
-    .object.is-square.square-pointer-left::after,
-    .object.is-square.square-pointer-right::after {
+    .object.is-square::after {
       position: absolute;
       display: block;
       top: 14%;
@@ -207,17 +197,8 @@
       content: '';
     }
 
-    .object.is-square.square-pointer-left::before,
-    .object.is-square.square-pointer-right::before {
+    .object.is-square::before {
       left: 12%;
-    }
-
-    .object.is-square.square-pointer-right::before {
-      left: 72%;
-    }
-
-    .object.is-square.square-pointer-right .shade {
-      box-shadow: inset 16px -13px 0 rgba(38, 48, 46, 0.14);
     }
 
     .object.is-oval::before {
@@ -347,6 +328,7 @@
       class="object object--thing object--thing-e"
       data-shape="circle"
       data-tap="twoSlow"
+      data-initial-rotation="left"
     ></div>
     <p class="hint">
       press (shape) · pan · pinch · rotate · swipe<br>

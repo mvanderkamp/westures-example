@@ -12,7 +12,6 @@ const {
   MIN_SCALE,
   FRICTION,
   MIN_VELOCITY,
-  POINTER_CLASSES,
   SHADOW_HIDE_DELAY,
   SHAPE_CLASSES,
   SHAPES,
@@ -39,10 +38,8 @@ class Plaything {
     this.shapeIndex = Math.max(0, SHAPES.indexOf(element.dataset.shape));
     const tapVariant = TAP_VARIANTS[element.dataset.tap];
     this.tapVariant = tapVariant || TAP_VARIANTS.single;
-    const randomRotation = Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2;
-    this.rotation = SHAPES[this.shapeIndex] === 'pill'
-      ? Math.PI / 2 : randomRotation;
-    this.squarePointerSide = this.rotation > 0 ? 'left' : 'right';
+    this.rotation = element.dataset.initialRotation === 'left'
+      ? -Math.PI / 2 : Math.PI / 2;
     this.shade = document.createElement('span');
     this.shade.className = 'shade';
     this.element.appendChild(this.shade);
@@ -207,12 +204,9 @@ class Plaything {
 
   updateShape() {
     const shape = SHAPES[this.shapeIndex];
-    this.element.classList.remove(...SHAPE_CLASSES, ...POINTER_CLASSES);
+    this.element.classList.remove(...SHAPE_CLASSES);
     if (shape !== 'circle') {
       this.element.classList.add(`is-${shape}`);
-    }
-    if (shape === 'square') {
-      this.element.classList.add(`square-pointer-${this.squarePointerSide}`);
     }
   }
 
