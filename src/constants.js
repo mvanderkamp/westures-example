@@ -8,11 +8,11 @@ const MAX_VELOCITY = 7;
 const MIN_VELOCITY = 0.1;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 1.8;
-const HOVER_DELAY = 1500;
+const GUIDE_DELAY = 500;
+const PRESS_DELAY = 1500;
 const SHADOW_HIDE_DELAY = 500;
 const SHAPES = ['circle', 'square', 'oval', 'pill'];
 const SHAPE_CLASSES = SHAPES.slice(1).map((shape) => `is-${shape}`);
-const POINTER_CLASSES = ['square-pointer-left', 'square-pointer-right'];
 const TAP_VARIANTS = {
   single: {
     label: 'TAP',
@@ -32,13 +32,13 @@ const TAP_VARIANTS = {
   slow: {
     label: 'SLOW TAP',
     instruction: 'Tap slowly to change color',
-    options: { minDelay: 300, maxDelay: 1000 },
+    options: { minDelay: 250, maxDelay: 1000 },
   },
   twoSlow: {
     label: 'TWO SLOW TAPS',
     instruction: 'Tap twice slowly to change color',
     options: {
-      minDelay: 300,
+      minDelay: 250,
       maxDelay: 1000,
       maxRetain: 2000,
       numTaps: 2,
@@ -46,36 +46,36 @@ const TAP_VARIANTS = {
   },
 };
 const COLORS = [
-  '#f1c4a5',
-  '#f4d36f',
-  '#b8d98a',
-  '#9dc7c6',
-  '#9db9d8',
-  '#c8b6d9',
-  '#e6a6c1',
   '#ef9a9a',
-  '#f0d9b5',
-  '#e6b566',
-  '#d8e58b',
-  '#79bfa8',
-  '#79b7c7',
-  '#8299cf',
-  '#a78dcc',
-  '#d48ec1',
-  '#dd8b72',
-  '#e8c8a4',
-  '#f3b7c8',
-  '#d9b5a5',
-  '#b8c8e8',
-  '#a8d5c4',
-  '#dec1ef',
+  '#d98272',
+  '#c77b63',
   '#f2c0a3',
-  '#c2d5a4',
-  '#a7c7d8',
-  '#d5b3c2',
-  '#efc77f',
-  '#b5d5e5',
   '#d2c0a8',
+  '#f0d9b5',
+  '#c99a52',
+  '#e6b566',
+  '#f4d36f',
+  '#d8e58b',
+  '#b8d98a',
+  '#c2d5a4',
+  '#9fb866',
+  '#8ca965',
+  '#70b58e',
+  '#a8d5c4',
+  '#79bfa8',
+  '#62b7af',
+  '#b5d5e5',
+  '#75a9c7',
+  '#9db9d8',
+  '#7d8fc8',
+  '#9a82bd',
+  '#c8b6d9',
+  '#dec1ef',
+  '#be82a1',
+  '#d48ec1',
+  '#d5b3c2',
+  '#f3b7c8',
+  '#df8797',
 ];
 
 module.exports = {
@@ -83,12 +83,12 @@ module.exports = {
   COLORS,
   FRAME_DURATION,
   FRICTION,
-  HOVER_DELAY,
+  GUIDE_DELAY,
   MAX_SCALE,
   MAX_VELOCITY,
   MIN_SCALE,
   MIN_VELOCITY,
-  POINTER_CLASSES,
+  PRESS_DELAY,
   SHADOW_HIDE_DELAY,
   SHAPE_CLASSES,
   SHAPES,

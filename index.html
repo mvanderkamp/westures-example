@@ -84,13 +84,14 @@
     .tap-bubble {
       position: absolute;
       z-index: 3;
+      max-width: 12rem;
       padding: 8px 11px;
       border: 1px solid rgba(38, 48, 46, 0.18);
       border-radius: 999px;
       color: rgba(38, 48, 46, 0.8);
       background: rgba(255, 255, 255, 0.86);
       box-shadow: 0 8px 20px rgba(38, 48, 46, 0.12);
-      font: 600 0.62rem/1 system-ui, sans-serif;
+      font: 600 0.62rem/1.3 system-ui, sans-serif;
       letter-spacing: 0.08em;
       text-align: center;
       text-transform: uppercase;
@@ -100,13 +101,28 @@
       transition: opacity 120ms ease;
     }
 
+    @keyframes tap-bubble-fade-in {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
     .tap-bubble.is-visible {
+      animation: tap-bubble-fade-in 500ms ease-out both;
       opacity: 1;
     }
 
     .object.is-active {
       cursor: grabbing;
       filter: drop-shadow(0 18px 12px rgba(38, 48, 46, 0.2));
+    }
+
+    .object.is-fading {
+      transition: filter 500ms ease-out;
     }
 
     .object--thing {
@@ -158,15 +174,6 @@
     }
 
     .object.is-square::before {
-      display: none;
-    }
-
-    .object.is-square::after {
-      display: none;
-    }
-
-    .object.is-square.square-pointer-left::before,
-    .object.is-square.square-pointer-right::before {
       position: absolute;
       display: block;
       top: 42%;
@@ -178,8 +185,7 @@
       transform: rotate(45deg);
     }
 
-    .object.is-square.square-pointer-left::after,
-    .object.is-square.square-pointer-right::after {
+    .object.is-square::after {
       position: absolute;
       display: block;
       top: 14%;
@@ -191,17 +197,8 @@
       content: '';
     }
 
-    .object.is-square.square-pointer-left::before,
-    .object.is-square.square-pointer-right::before {
+    .object.is-square::before {
       left: 12%;
-    }
-
-    .object.is-square.square-pointer-right::before {
-      left: 72%;
-    }
-
-    .object.is-square.square-pointer-right .shade {
-      box-shadow: inset 16px -13px 0 rgba(38, 48, 46, 0.14);
     }
 
     .object.is-oval::before {
@@ -331,6 +328,7 @@
       class="object object--thing object--thing-e"
       data-shape="circle"
       data-tap="twoSlow"
+      data-initial-rotation="left"
     ></div>
     <p class="hint">
       press (shape) · pan · pinch · rotate · swipe<br>
