@@ -16,14 +16,15 @@ Play with three identical, deliberately asymmetric objects and watch the recogni
 
 ## Run locally
 
-Install the dependencies and build the demo:
+Install the dependencies, then start a local server:
 
 ```sh
 npm install --ignore-scripts
-npm run build
+npm start
 ```
 
-Open `index.html` in a browser. The objects work with touch and pointer input.
+Open the URL printed by `http-server` in a browser. This makes the demo
+available to phones on the same network for touch testing.
 
 ## Project structure
 

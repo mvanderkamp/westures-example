@@ -23,6 +23,7 @@
     "build": "parcel build",
     "build:debug": "parcel build --no-optimize",
     "lint": "eslint sample.js src",
+    "start": "http-server .",
     "fix": "eslint sample.js src --fix",
     "parcel": "npm run build",
     "release": "npm run lint && npm run parcel && npm run tags",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "eslint": "^10.17.0",
+    "http-server": "^14.1.1",
     "parcel": "^2.16.4"
   },
   "overrides": {
